@@ -702,7 +702,7 @@ def main(argv: list[str] | None = None) -> int:
             preamble_share_before.append(request_preamble / len(original_body))
         # The denominator is the trimmed body: this is the share the client
         # would still be billed for after the rules have run.
-        if serialised:
+        if original_body:
             preamble_share_after.append((request_preamble - saved) / len(serialised))
 
     for rule in rules:

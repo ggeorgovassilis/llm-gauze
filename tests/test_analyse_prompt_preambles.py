@@ -318,6 +318,12 @@ def test_null_request_body_is_skipped_and_counted(
     assert sizes["system_share_of_body"]["count"] == 1
     assert report["saving"]["body_chars_saved"]["count"] == 1
     assert report["saving"]["share_of_request_body"]["count"] == 1
+    # The skipped record must not leak a 0.0 into either preamble-share
+    # summary (the after summary uses the trimmed body as denominator).
+    assert report["saving"]["preamble_share_of_body_before"]["count"] == 1
+    assert report["saving"]["preamble_share_of_body_before"]["min"] > 0
+    assert report["saving"]["preamble_share_of_trimmed_body_after"]["count"] == 1
+    assert report["saving"]["preamble_share_of_trimmed_body_after"]["min"] > 0
 
 
 @pytest.mark.parametrize("make_missing", ["absent", "non-string"], ids=["absent", "non-string"])

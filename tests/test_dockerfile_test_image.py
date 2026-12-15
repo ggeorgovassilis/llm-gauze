@@ -1,10 +1,12 @@
 """Guard the parity between the Docker test image and what the suite reads.
 
-``./scripts/test.sh`` bind-mounts ``./config`` (and ``./source``, ``./tests``,
-``./docs``, ``.env.example``) into the test container, while CI builds the
-``test`` target of the ``Dockerfile`` with no mounts at all. Any repo file a test
-reads must therefore also be ``COPY``'d into that image, or the suite goes green
-locally and red in CI — the failure mode behind #171, where
+``./scripts/test.sh`` bind-mounts ``./source``, ``./tests``, ``./docs`` and
+``.env.example`` into the test container, while CI builds the ``test`` target of
+the ``Dockerfile`` with no mounts at all. ``config/`` is deliberately not
+mounted: the committed rule sets reach the container only through the
+``Dockerfile`` ``test`` stage, exactly as in CI. Any repo file a test reads must
+therefore also be ``COPY``'d into that image, or the suite goes green locally
+and red in CI — the failure mode behind #171, where
 ``config/prompt_rules.vscode.example.json`` was read by two tests but never
 copied into the image.
 
@@ -81,17 +83,27 @@ def test_test_image_copies_every_committed_example_rule_set() -> None:
     for name in _example_rule_files():
         assert any(sources.count(f"config/{name}") for sources in copied), (
             f"config/{name} is read by the test suite but not copied into the "
-            "Dockerfile's test stage, so it exists locally (bind-mounted by "
-            "scripts/test.sh) and is missing in CI"
+            "Dockerfile's test stage, so it is missing from the test image and "
+            "the suite fails in CI (and in the local container, which does not "
+            "mount config/)"
         )
 
 
 def test_test_image_copies_config_by_name_not_as_a_directory() -> None:
     # A whole-directory COPY would bake the gitignored operator rules file
     # (config/prompt_rules.json) into the image, hiding the same drift in the
-    # other direction: green in CI, red for anyone without that file.
+    # other direction: green in CI, red for anyone without that file. Reject
+    # both `COPY config` and `COPY config/`: Docker reads the two spellings as
+    # the same directory copy, even though the parser here sees `config` vs
+    # `config/`.
     for sources in _copied_sources("test"):
-        assert "config/" not in sources
+        for source in sources:
+            assert source.rstrip("/") != "config", (
+                f"the test stage copies {source!r} as a directory; copy the "
+                "committed example rule sets by name instead so the gitignored "
+                "operator rules file config/prompt_rules.json cannot be baked "
+                "into the image"
+            )
 
 
 def test_test_image_carries_the_repo_files_the_suite_reads() -> None:

@@ -47,9 +47,15 @@ services:
       # Mount source and tests for fast iteration; the image's pyproject.toml
       # keeps `pythonpath = ["source"]` resolving correctly. .env.example and
       # docs/ are mounted for the config-drift test (tests/test_config.py).
+      #
+      # `config/` is deliberately NOT mounted: the suite only ever reads the
+      # committed example rule sets, which the image copies, so the container
+      # sees the same config directory CI's image has. Mounting the host
+      # `config/` instead let a test pass locally against a file CI never
+      # builds (#171); the parity guard in tests/test_dockerfile_test_image.py
+      # keeps the image complete.
       - ./source:/app/source
       - ./tests:/app/tests
       - ./.env.example:/app/.env.example
       - ./docs:/app/docs
-      - ./config:/app/config
     command: pytest

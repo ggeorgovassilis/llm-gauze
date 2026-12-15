@@ -51,6 +51,32 @@ Tests use an in-process mock OpenAI-compatible upstream (`http.server` in the
 `*_integration.py` files) — never a real LLM, which is non-deterministic and
 cannot reproduce a stall/loop/overflow on demand.
 
+### Keeping the local run equal to CI
+
+CI builds the `test` target of the `Dockerfile` and runs `pytest` in it with **no
+bind mounts**; `./scripts/test.sh` builds the same target but bind-mounts
+`./source`, `./tests`, `./docs` and `.env.example` for fast iteration. So any
+repo file a test reads must also be `COPY`'d into the `test` stage, or the suite
+is green locally and red in CI — which happened in
+[#171](https://github.com/ggeorgovassilis/llm-gauze/issues/171), where two tests
+read `config/prompt_rules.vscode.example.json` while the image copied only
+`config/prompt_rules.example.json`. The dev compose file therefore does **not**
+mount `./config`: the container sees exactly the rule sets the image carries, and
+the gitignored operator file (`config/prompt_rules.json`) can never make a test
+pass locally that CI cannot run.
+
+`tests/test_dockerfile_test_image.py` pins that contract by parsing the
+`Dockerfile`: every committed `config/*.example.json` must be copied by name, and
+each repo file the suite reads must appear in the `test` stage. When it fails,
+extend the `test` stage rather than adding a mount.
+
+To reproduce a CI run exactly (no mounts at all):
+
+```bash
+docker build --target test -t llm-gauze:test .
+docker run --rm llm-gauze:test pytest
+```
+
 ## Regenerating the dependency lockfiles
 
 Python dependencies are pinned twice: the direct pins in `source/requirements.txt`

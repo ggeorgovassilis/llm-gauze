@@ -25,10 +25,17 @@ COPY tests/ tests/
 COPY .env.example .
 COPY docs/ docs/
 # The starter rules and the analysis script are exercised by
-# tests/test_prompt_rules_example.py; the script also produces the
-# reproducibility figures quoted in docs/prompt-trimming-analysis.md.
-COPY config/prompt_rules.example.json config/
+# tests/test_prompt_rules_example.py and tests/test_prompt_trim.py; the script
+# also produces the reproducibility figures quoted in
+# docs/prompt-trimming-analysis.md. Both committed example rule sets are copied
+# by name rather than as a directory, so the gitignored operator file
+# (config/prompt_rules.json) can never be baked into the image and make a test
+# pass locally but fail in CI.
+COPY config/prompt_rules.example.json config/prompt_rules.vscode.example.json config/
 COPY scripts/analyse-prompt-preambles scripts/
+# tests/test_dockerfile_test_image.py asserts this file keeps every repo file the
+# suite reads in the image, so the image must be able to read it.
+COPY Dockerfile .
 
 # Runtime image: the gateway as a user runs it.
 FROM base AS runtime

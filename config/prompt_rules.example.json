@@ -47,7 +47,7 @@
       "id": "compact-file-folder-symbol-links",
       "evidence_class": "system.file_folder_and_symbol_links",
       "decision": "Replace",
-      "match_rate": 0.153,
+      "match_rate": 0.134,
       "when": {
         "role": "system",
         "content_regex": "<file_folder_and_symbol_links>[\\s\\S]*?</file_folder_and_symbol_links>\\n?"
@@ -61,7 +61,7 @@
       "id": "compact-github-reference-formatting",
       "evidence_class": "system.github_reference_formatting",
       "decision": "Replace",
-      "match_rate": 0.153,
+      "match_rate": 0.134,
       "when": {
         "role": "system",
         "content_regex": "<github_reference_formatting>[\\s\\S]*?</github_reference_formatting>\\n?"

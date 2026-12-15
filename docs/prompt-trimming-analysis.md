@@ -215,6 +215,7 @@ request. The remaining recurring tagged blocks are:
 | `tool_calling` | 3,519 (78.1%) | 781 | Background-agent and parallelism guidance. |
 | `prohibited_actions` | 3,202 (71.0%) | 1,020 | Security/privacy prohibitions. |
 | `tools` | 2,050 (45.5%) | 2,336 | Tool-use, delegation, skill, SQL and completion guidance. |
+| `system.tools.example` | nested `<example>` inside `tools` | 165 (3.7%) | 668 | Illustrative snippets inside the tool-use block. |
 | `code_change_instructions` | 688 (15.3%) | 1,447 | Code-change, lint/build/test and style rules. |
 | `environment_limitations` | 688 (15.3%) | 1,066 | Non-sandboxed environment warning. |
 | `file_folder_and_symbol_links` | 688 (15.3%) | 1,117 | Markdown link formatting for files, folders and symbols. |
@@ -224,8 +225,9 @@ request. The remaining recurring tagged blocks are:
 | `tips_and_tricks` | 688 (15.3%) | 344 | Workflow tips. |
 | `session_context` | 688 (15.3%) | 296 | Session artifact folder. |
 
-The frequencies above are the ticket's recorded-traffic counts; the committed
-command reports the current dated corpus as 4,408 agent requests (see
+Except for `system.tools.example` (165 agent requests, measured by the committed
+command), the frequencies above are the ticket's recorded-traffic counts; the
+committed command reports the current dated corpus as 4,408 agent requests (see
 [Re-validation](#re-validation)).
 
 | Block | Decision | Rationale | Risk if trimmed |
@@ -235,6 +237,7 @@ command reports the current dated corpus as 4,408 agent requests (see
 | `tool_calling` | **Keep** | Governs background-agent and parallelism behaviour. | Weaker parallel tool use. |
 | `prohibited_actions` | **Keep** | Security/privacy policy. | Unsafe behaviour. |
 | `tools` | **Keep** | Tool-use, delegation and completion guidance; tool-linked. | Malformed tool calls or wrong delegation. |
+| `system.tools.example` | **Discard** | Illustrative snippets only; no tool or task instruction. Same decision as the chat `system.output_formatting.example`. | Minor formatting style change. |
 | `code_change_instructions` | **Keep** | Directs code edits and validation. | Weaker edit quality. |
 | `environment_limitations` | **Keep** | Non-sandboxed environment warning and contains `prohibited_actions`. | Unsafe assumptions about isolation. |
 | `file_folder_and_symbol_links` | **Replace** | Presentation-only link formatting; the compact instruction keeps the rule. | Minor link-formatting drift. |
@@ -244,9 +247,11 @@ command reports the current dated corpus as 4,408 agent requests (see
 | `tips_and_tricks` | **Keep** | Workflow tips whose purpose is established; no ablation evidence. | Minor workflow drift. |
 | `session_context` | **Keep** | Session artifact folder path. | Lost session artifacts. |
 
-Conservative default applied: only the shared seven-line prefix and the two
-presentation-only formatting blocks are trimmed. Every tool-, safety-,
-environment-, and task-linked block is kept.
+Conservative default applied: only the shared seven-line prefix, the two
+presentation-only formatting blocks, and illustrative `<example>` snippets
+inside kept blocks are trimmed. Every tool-, safety-, environment- and
+task-linked block is otherwise kept; the illustrative-example exception mirrors
+the chat `system.output_formatting.example` decision.
 
 ## Starter rule set
 
@@ -292,6 +297,16 @@ The engine field names follow #153's sketch: `when.role`,
 `match_rate` keys are analysis metadata for this ticket and for the #154
 baseline; an engine that ignores unknown metadata keys is sufficient.
 
+The two committed example files use different identity-rule patterns because
+their replacements differ. `config/prompt_rules.example.json` rewrites the first
+seven lines to a compact identity, so it guards idempotence with a negative
+lookahead for that replacement (`\A(?!You are GitHub Copilot)…`).
+`config/prompt_rules.vscode.example.json` drops the first seven lines entirely,
+so it guards idempotence with a positive lookahead for the first line of each
+shape's remainder (`\A(?:[^\n]*\n){7}(?=<instructions>|Use KaTeX)`). Both are
+class-agnostic, idempotent and tested; the table above shows the example set's
+canonical pattern.
+
 ## Measured saving
 
 Applying the committed example set to every unique request in the current dated
@@ -317,6 +332,34 @@ tool selection: the shared policy/formatting prefix and two presentation-only
 agent blocks. The larger tool-linked and safety-linked blocks remain, so this
 set is a safe starter baseline rather than an aggressive context reduction.
 
+### Chat/Ask unchanged (December operator set)
+
+The ticket's acceptance criterion for chat/Ask is measured on the operator set
+(`config/prompt_rules.json`, byte-identical to
+`config/prompt_rules.vscode.example.json`) against the December dated traffic,
+whose forwarded `request_body` is already post-trim and whose `prompt_trim`
+entries record the applied changes. Deduplicating the eight December
+`records-202612*.jsonl` files by `request_id` and keeping `x-initiator: user`
+requests with `prompt_trim` entries:
+
+* **1,176 matched user requests**; every one applies the same four rules in
+  order (`replace-identity-policy`, `compact-general-instructions`,
+  `compact-tool-use-instructions`, `replace-output-formatting`).
+* System message median **16,716 → 12,440 characters**, i.e. a median saving of
+  **4,276 characters**.
+* Forwarded-body verification: the three compact replacements
+  (`Infer the project’s languages and frameworks from context…`,
+  `Follow each tool’s JSON schema exactly…`, `Use Markdown formatting. Emit valid
+  JSON…`) are present, and the four original-prose markers
+  (`You are a highly sophisticated…`, `If the user is requesting a code sample…`,
+  `Use proper Markdown formatting…`, `Follow Microsoft content policies.`) are
+  absent.
+
+This is the same figure the ticket quotes. The example-set `user` median of
+98 chars in [Measured saving](#measured-saving) is a different metric: it is the
+full-corpus example-set median across all 6,730 user requests, not the December
+operator-set matched-request median.
+
 ## Open questions
 
 **JSON or YAML?** JSON, using the standard library. YAML would require a newly
@@ -339,10 +382,13 @@ shown causally to break tool calling. The evidence of dependency is structural
 and quantitative: 100% of requests carry tool schemas, 81.1% of delivered
 responses are tool calls, 79.6% of requests carry tool calls in their history,
 and the mode/agent/completion blocks name the tools used. Every tool-linked
-block is therefore kept. The three shipped rules touch only identity/policy and
-output formatting; neither is referenced by a tool schema or the tool-use
-policy. Any future rule that touches a tool-linked block must be validated with
-the #153 dry-run and an A/B run before shipping.
+block is therefore kept, with one narrow exception: illustrative `<example>`
+snippets inside a kept block are presentation-only and are discarded, exactly
+as the chat `system.output_formatting.example` is. The five shipped rules touch
+only identity/policy, output formatting, and illustrative example snippets;
+none is referenced by a tool schema or the tool-use policy. Any future rule that
+touches a non-illustrative tool-linked block must be validated with the #153
+dry-run and an A/B run before shipping.
 
 ## Privacy
 

@@ -58,6 +58,7 @@ Definitions used by the script and below:
 | preamble share after | Post-trim preamble characters divided by the *trimmed* serialised request body. |
 | stable prefix | Longest common prefix of concatenated message contents for consecutive requests in one conversation (`x-interaction-id`). |
 | global prefix | Longest common prefix of concatenated message contents across every request in the corpus. |
+| missing request body | A record whose `request_body` is absent, `null`, or not a string. Such records are excluded from body-size statistics and counted per file and in `corpus.totals` as `missing_request_body`. |
 
 ## Corpus manifest
 
@@ -83,7 +84,10 @@ evidence for the sample floor. It is not a count of individual `user` messages:
 each body carries its environment/workspace and context/reminder wrappers as
 `user` messages, and history repeats earlier `user` messages across requests.
 `data/records.jsonl` was excluded as the live file specified in the ticket.
-`corrupt_lines` is zero for every file.
+`corrupt_lines` is zero for every file. Records with no forwarded
+`request_body` (the key absent, `null`, or not a string) are excluded from the
+body-size statistics rather than counted as a zero-length body, and are reported
+per file and in the totals as `missing_request_body`.
 
 ## Request composition
 

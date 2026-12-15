@@ -238,6 +238,7 @@ def load_corpus(data_dir: Path) -> tuple[list[dict], list[dict]]:
         raw = path.read_bytes()
         file_records: list[dict] = []
         corrupt = 0
+        missing_request_body = 0
         for line in raw.splitlines():
             line = line.strip()
             if not line:
@@ -248,6 +249,8 @@ def load_corpus(data_dir: Path) -> tuple[list[dict], list[dict]]:
                 corrupt += 1
                 continue
             if isinstance(record, dict):
+                if raw_request_body(record) is None:
+                    missing_request_body += 1
                 file_records.append(record)
         manifest.append(
             {
@@ -256,6 +259,7 @@ def load_corpus(data_dir: Path) -> tuple[list[dict], list[dict]]:
                 "sha256": hashlib.sha256(raw).hexdigest(),
                 "records": len(file_records),
                 "corrupt_lines": corrupt,
+                "missing_request_body": missing_request_body,
                 "_records": file_records,
             }
         )
@@ -272,9 +276,22 @@ def unique_requests(records: list[dict]) -> dict[str, dict]:
     return unique
 
 
-def request_body(record: dict) -> dict:
+def raw_request_body(record: dict) -> str | None:
+    """Return the forwarded ``request_body`` string, or ``None`` when absent.
+
+    The recorder writes ``"request_body": null`` explicitly for records with no
+    forwarded body, so ``record.get("request_body", "")`` would return ``None``
+    and crash ``len()``.  An absent key and a non-string value are treated the
+    same way, so the size accounting and :func:`request_body` agree on what
+    "has a body" means.
+    """
     body = record.get("request_body")
-    if not isinstance(body, str):
+    return body if isinstance(body, str) else None
+
+
+def request_body(record: dict) -> dict:
+    body = raw_request_body(record)
+    if body is None:
         return {}
     try:
         decoded = json.loads(body)
@@ -519,6 +536,7 @@ def main(argv: list[str] | None = None) -> int:
     request_sizes: dict[str, list[float]] = defaultdict(list)
     bodies: dict[str, dict] = {}
     for request_id, record in unique.items():
+        raw_body = raw_request_body(record)
         body = request_body(record)
         bodies[request_id] = body
         messages = [m for m in body.get("messages", []) if isinstance(m, dict)]
@@ -544,14 +562,15 @@ def main(argv: list[str] | None = None) -> int:
             + len(blocks.get("user.reminder", ""))
         )
         history_chars = max(0, content_chars - preamble_chars - user_request_chars)
-        request_sizes["request_body_chars"].append(len(record.get("request_body", "")))
+        if raw_body is not None:
+            request_sizes["request_body_chars"].append(len(raw_body))
         request_sizes["message_content_chars"].append(content_chars)
         request_sizes["system_chars"].append(len(system_content))
         request_sizes["tools_chars"].append(tools_chars)
         request_sizes["preamble_chars"].append(preamble_chars)
         request_sizes["user_request_chars"].append(user_request_chars)
         request_sizes["history_chars"].append(history_chars)
-        body_chars = len(record.get("request_body", ""))
+        body_chars = len(raw_body) if raw_body is not None else None
         if body_chars:
             request_sizes["preamble_share_of_body"].append(preamble_chars / body_chars)
             request_sizes["system_share_of_body"].append(len(system_content) / body_chars)
@@ -658,9 +677,10 @@ def main(argv: list[str] | None = None) -> int:
             changed_requests += 1
         content_saved.append(saved)
         content_share.append(saved / before_content if before_content else 0.0)
-        original_body = unique[request_id].get("request_body", "")
+        original_body = raw_request_body(unique[request_id])
         serialised = json.dumps(transformed, ensure_ascii=False, separators=(",", ":"))
-        body_saved.append(len(original_body) - len(serialised))
+        if original_body is not None:
+            body_saved.append(len(original_body) - len(serialised))
         if original_body:
             request_share.append((len(original_body) - len(serialised)) / len(original_body))
         messages = [m for m in body.get("messages", []) if isinstance(m, dict)]
@@ -796,6 +816,7 @@ def main(argv: list[str] | None = None) -> int:
                 "requests": len(unique),
                 "turns": total_turns,
                 "conversations": total_conversations,
+                "missing_request_body": sum(entry["missing_request_body"] for entry in manifest),
             },
             "sample_floor": {
                 "minimum_requests": 100,
@@ -816,6 +837,7 @@ def main(argv: list[str] | None = None) -> int:
             "preamble": "system content plus environment, workspace, date and reminder blocks; excludes userRequest and history",
             "preamble_share_of_body_before": "pre-trim preamble divided by the original serialised request body",
             "preamble_share_of_trimmed_body_after": "post-trim preamble divided by the trimmed serialised request body",
+            "missing_request_body": "records whose request_body is absent, null or not a string; excluded from body-size statistics and counted per file and in totals",
             "stable_prefix": "longest common prefix of concatenated message contents for consecutive requests in one conversation (x-interaction-id), plus the prefix common to all requests",
         },
         "taxonomy": taxonomy,

@@ -285,6 +285,68 @@ def test_duplicate_request_ids_count_once(
     assert report["corpus"]["totals"]["turns"] == 1
 
 
+def test_null_request_body_is_skipped_and_counted(
+    analysis: Any,
+    copilot_body: dict[str, Any],
+    make_record: Any,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    normal = make_record("r1", copilot_body)
+    missing = make_record("r2", copilot_body)
+    missing["request_body"] = None
+    _write_corpus(
+        tmp_path,
+        {"records-20260101-000000.jsonl": [normal, missing]},
+    )
+
+    assert analysis.main(["--data-dir", str(tmp_path), "--rules", str(RULES_PATH)]) == 0
+    report = json.loads(capsys.readouterr().out)
+
+    assert report["corpus"]["files"][0]["records"] == 2
+    assert report["corpus"]["files"][0]["missing_request_body"] == 1
+    assert report["corpus"]["totals"]["records"] == 2
+    assert report["corpus"]["totals"]["missing_request_body"] == 1
+
+    body_chars = len(json.dumps(copilot_body, separators=(",", ":")))
+    sizes = report["request_sizes"]
+    assert sizes["request_body_chars"]["count"] == 1
+    assert sizes["request_body_chars"]["median"] == body_chars
+    # The skipped record is not silently treated as a zero-length body.
+    assert sizes["request_body_chars"]["min"] == body_chars
+    assert sizes["preamble_share_of_body"]["count"] == 1
+    assert sizes["system_share_of_body"]["count"] == 1
+    assert report["saving"]["body_chars_saved"]["count"] == 1
+    assert report["saving"]["share_of_request_body"]["count"] == 1
+
+
+@pytest.mark.parametrize("make_missing", ["absent", "non-string"], ids=["absent", "non-string"])
+def test_absent_and_non_string_request_body_are_skipped(
+    analysis: Any,
+    copilot_body: dict[str, Any],
+    make_record: Any,
+    make_missing: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    normal = make_record("r1", copilot_body)
+    missing = make_record("r2", copilot_body)
+    if make_missing == "absent":
+        del missing["request_body"]
+    else:
+        missing["request_body"] = 42
+    _write_corpus(
+        tmp_path,
+        {"records-20260101-000000.jsonl": [normal, missing]},
+    )
+
+    assert analysis.main(["--data-dir", str(tmp_path), "--rules", str(RULES_PATH)]) == 0
+    report = json.loads(capsys.readouterr().out)
+
+    assert report["corpus"]["totals"]["missing_request_body"] == 1
+    assert report["request_sizes"]["request_body_chars"]["count"] == 1
+
+
 def test_preamble_share_after_uses_the_trimmed_body(
     analysis: Any,
     make_record: Any,

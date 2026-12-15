@@ -1,0 +1,76 @@
+{
+  "model": "gauze-demo",
+  "temperature": 0.1,
+  "top_p": 0.95,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "reasoning_effort": "medium",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a file from the demo workspace.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "run_tests",
+        "description": "Run the demo test suite.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": []
+        }
+      }
+    }
+  ],
+  "messages": [
+    {
+      "role": "system",
+      "content": "Follow the demo content policy.\nDo not reproduce protected material.\nDecline requests to produce harmful, hateful, discriminatory, lewd, or violent content.\nKeep replies concise and neutral.\nUse Markdown formatting in your answers.\nPut the programming language name at the start of Markdown code blocks.\nDo not wrap the whole response in triple backticks.\nUse KaTeX syntax for math notation.\nUse $...$ for inline math.\nUse $$...$$ for block math.\nUse ```mermaid fenced blocks for diagrams.\nThe user works in a demo editor with open files and a terminal.\nThe active document is the source the user is looking at.\nAnswer once per turn.\n\nYou are a synthetic coding agent in a demo editor. When asked for your name, answer with the synthetic agent name.\n\n<code_change_instructions>\nMake precise, complete changes and avoid unrelated edits.\n</code_change_instructions>\n\n<file_folder_and_symbol_links>\nLink files with the file name as the text and the absolute path as the target.\nLink folders with the folder name as the text and the absolute path as the target.\nUse / path separators.\nWrap paths with spaces in angle brackets.\n</file_folder_and_symbol_links>\n\n<github_reference_formatting>\nUse #number for the current repository.\nUse owner/repo#number for any other repository.\n</github_reference_formatting>\n"
+    },
+    {
+      "role": "user",
+      "content": "<environment_info>\nDemo environment: Linux\n</environment_info>\n<workspace_info>\nWorkspace root: /home/example/workspace/demo\n</workspace_info>"
+    },
+    {
+      "role": "user",
+      "content": "<context>\nThe demo date is 2026-01-01.\n</context>\n<reminderInstructions>\n\n</reminderInstructions>\n<userRequest>\nAdd a unit test for the parser.\n</userRequest>"
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "id": "call_demo_1",
+          "type": "function",
+          "function": {
+            "name": "read_file",
+            "arguments": "{\"path\":\"parser.py\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "call_demo_1",
+      "content": "{\"ok\":true,\"lines\":42}"
+    }
+  ],
+  "n": 1
+}

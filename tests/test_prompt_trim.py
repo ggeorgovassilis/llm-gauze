@@ -23,6 +23,7 @@ from prompt_trim_support import rules_document, write_rules
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_RULES = REPO_ROOT / "config" / "prompt_rules.example.json"
+VSCODE_EXAMPLE_RULES = REPO_ROOT / "config" / "prompt_rules.vscode.example.json"
 
 
 def _transform(rules, **kwargs):
@@ -787,6 +788,20 @@ def test_starter_rule_set_is_valid_and_idempotent():
     rules, errors = validate_rules(document)
     assert errors == []
     assert [rule.id for rule in rules] == [rule["id"] for rule in document["rules"]]
+
+
+def test_vscode_rule_set_is_valid_and_idempotent_on_both_shapes(copilot_body, copilot_agent_body):
+    document = json.loads(VSCODE_EXAMPLE_RULES.read_text(encoding="utf-8"))
+    rules, errors = validate_rules(document)
+    assert errors == []
+    assert [rule.id for rule in rules] == [rule["id"] for rule in document["rules"]]
+
+    transform = PromptTrimTransform(rules)
+    for body in (copilot_body, copilot_agent_body):
+        once, _ = transform.apply(copy.deepcopy(body))
+        twice, changes = transform.apply(once)
+        assert twice == once
+        assert changes == []
 
 
 def test_from_settings_rejects_an_empty_rules_path(caplog):

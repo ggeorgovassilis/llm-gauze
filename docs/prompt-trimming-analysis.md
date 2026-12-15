@@ -1,30 +1,38 @@
 # Prompt-trimming analysis: Copilot client preambles
 
 Subtask 2 of epic [#150](https://github.com/ggeorgovassilis/llm-gauze/issues/150),
-implementing [#152](https://github.com/ggeorgovassilis/llm-gauze/issues/152).
-The companion starter set is [`config/prompt_rules.example.json`](../config/prompt_rules.example.json);
-the synthetic request fixture is
-[`tests/fixtures/copilot_request_body.json`](../tests/fixtures/copilot_request_body.json).
+implementing [#152](https://github.com/ggeorgovassilis/llm-gauze/issues/152)
+and extended by [#171](https://github.com/ggeorgovassilis/llm-gauze/issues/171)
+for the agent-mode preamble. The companion starter set is
+[`config/prompt_rules.example.json`](../config/prompt_rules.example.json); the
+synthetic request fixtures are
+[`tests/fixtures/copilot_request_body.json`](../tests/fixtures/copilot_request_body.json)
+(chat/Ask) and
+[`tests/fixtures/copilot_agent_request_body.json`](../tests/fixtures/copilot_agent_request_body.json)
+(agent mode).
 
 ## Summary
 
-The dated corpus contains **2,084 forwarded requests** across **5 files** and
-**13 conversations** (2,198 recorded exchanges; retries and passes of the same
-request are counted once). Every request carries the same large system preamble:
-a 6,654-character system message (median), a 4,605-character tool-schema array
-(median), and small environment/workspace/date blocks. The system message alone
-is **85.1%** of message content and **47.7%** of the request body at the median.
+The dated corpus contains **11,152 forwarded requests** across **32 files** and
+**142 conversations** (12,962 recorded exchanges; retries and passes of the same
+request are counted once). Requests split by `x-initiator`: **6,730 `user`**
+(chat/Ask) and **4,408 `agent`**. The two shapes coexist under the same client
+versions; the agent shape carries a different system preamble with no
+`<instructions>`, `<toolUseInstructions>` or `<outputFormatting>` blocks.
 
-Three conservative, system-only rules are proposed. They save **553 characters
-per request** (median; p95 553), which is **4.11%** of the request body and
-**7.07%** of message content. The measured stable prefix falls from **7,006** to
-**6,453** characters (median, consecutive turns in a conversation). The rules
-are idempotent on all 2,084 requests and on the synthetic fixture.
+The committed example set now has **five conservative, system-only rules**: the
+class-agnostic identity rule, the two original chat formatting rules, and two
+agent formatting rules. On the current corpus they save a median **98 content
+characters per `user` request** and **138 content characters per `agent`
+request**, and are idempotent on the full corpus and on both synthetic fixtures.
+The identity rule now matches **100% of both classes**; previously it matched
+0% of agent requests.
 
 The result is deliberately modest: the corpus contains no trim/no-trim pairs, so
 the effect on answer quality and tool calling is **not measured**. Every
-tool-linked block is therefore kept, and the rule set is opt-in, default-off,
-and intended to be run in dry-run mode first (#153).
+tool-, safety-, environment- and task-linked block is therefore kept, and the
+rule set is opt-in, default-off, and intended to be run in dry-run mode first
+(#153).
 
 ## Reproducibility
 
@@ -37,7 +45,8 @@ command is:
 
 It prints one JSON document. The tables in this document quote that output; all
 sizes are **characters**, never bytes or tokens. The script excludes the live,
-still-growing `data/records.jsonl`; only the five dated files are analysed.
+still-growing `data/records.jsonl`; only the dated `records-*.jsonl` files are
+analysed.
 
 The existing `scripts/analyse-records` / `source/app/analysis/` toolkit answers
 record-level questions (filters, projections and its four digests) but does not
@@ -60,7 +69,13 @@ Definitions used by the script and below:
 | global prefix | Longest common prefix of concatenated message contents across every request in the corpus. |
 | missing request body | A record whose `request_body` is absent, `null`, or not a string. Such records are excluded from body-size statistics and counted per file and in `corpus.totals` as `missing_request_body`. |
 
-## Corpus manifest
+## Corpus manifest (2026-10 baseline)
+
+This is the [#152](https://github.com/ggeorgovassilis/llm-gauze/issues/152)
+capture whose manifest the original baseline quotes. The
+[#171](https://github.com/ggeorgovassilis/llm-gauze/issues/171) per-class
+baseline uses the current dated corpus (32 files, 11,152 unique requests); run
+the command to reproduce its manifest and hashes.
 
 The stakeholder's floor is at least 100 forwarded requests over at least three
 files, each containing a user turn. The corpus clears it: 2,084 requests over
@@ -89,7 +104,7 @@ each body carries its environment/workspace and context/reminder wrappers as
 body-size statistics rather than counted as a zero-length body, and are reported
 per file and in the totals as `missing_request_body`.
 
-## Request composition
+## Request composition (2026-10 baseline)
 
 | Measure | Median | p95 |
 | --- | ---: | ---: |
@@ -108,7 +123,7 @@ The preamble is not a small tail: at the median it is half of the forwarded
 body. The tool schemas are the other large fixed cost, but #153 only rewrites
 `messages[*].content`, so this analysis does not propose tool-schema rules.
 
-## Taxonomy
+## Taxonomy (chat/Ask)
 
 Each row is a recurring block. Frequency is the number of unique requests that
 contain the block; sizes are per occurrence. "Variants" counts distinct texts
@@ -145,7 +160,7 @@ Their tool-call rates are 50.0%, 66.7%, 68.2%, 80.6%, 97.2% and 97.8%; the 11
 requests without a mode block are 100%. The aggregate is 81.1%. That is evidence
 that mode text drives tool use, not decoration.
 
-## Decisions
+## Decisions (chat/Ask)
 
 | Block | Decision | Rationale | Risk if trimmed |
 | --- | --- | --- | --- |
@@ -173,35 +188,102 @@ and skill catalogues, mode instructions, the completion instruction, the
 template values and all tool schemas are kept because their purpose is
 established and no trim experiment shows the change is safe.
 
+## Agent-mode preamble (`x-initiator: agent`)
+
+The chat/Ask shape (`x-initiator: user`) and the agent-mode shape
+(`x-initiator: agent`) coexist under the same client versions. The uncovered
+class first appears on 2026-10-26 under 0.71.0, and 0.76.0 (current) emits
+both.
+
+| `GitHubCopilotChat` | `x-initiator: user` (covered shape) | `x-initiator: agent` (uncovered shape) |
+| --- | ---: | ---: |
+| 0.70.0 | 2,072 | 0 |
+| 0.71.0 | 2,553 | 547 |
+| 0.72.0 | 866 | 1,623 |
+| 0.74.0 | 73 | 2,030 |
+| 0.76.0 | 1,188 | 304 |
+
+The agent system prompt has no `<instructions>`, `<toolUseInstructions>` or
+`<outputFormatting>` blocks. It reduces to a stable common prefix: the first
+seven lines (policy/formatting, median 454 chars) are shared with every agent
+request. The remaining recurring tagged blocks are:
+
+| Block | Requests | Median chars | Purpose |
+| --- | ---: | ---: | --- |
+| `system.identity` (first seven lines) | 4,408 (100%) | 454 | Policy/formatting prefix before the agent preamble body. |
+| `environment_context` | 3,890 (86.3%) | 544 | Task-specific working directory, git repository, OS and available tools. |
+| `tool_calling` | 3,519 (78.1%) | 781 | Background-agent and parallelism guidance. |
+| `prohibited_actions` | 3,202 (71.0%) | 1,020 | Security/privacy prohibitions. |
+| `tools` | 2,050 (45.5%) | 2,336 | Tool-use, delegation, skill, SQL and completion guidance. |
+| `code_change_instructions` | 688 (15.3%) | 1,447 | Code-change, lint/build/test and style rules. |
+| `environment_limitations` | 688 (15.3%) | 1,066 | Non-sandboxed environment warning. |
+| `file_folder_and_symbol_links` | 688 (15.3%) | 1,117 | Markdown link formatting for files, folders and symbols. |
+| `github_reference_formatting` | 688 (15.3%) | 554 | `owner/repo#number` reference formatting. |
+| `task_completion` | 688 (15.3%) | 463 | When and how to signal task completion. |
+| `system_notifications` | 688 (15.3%) | 424 | Runtime notification handling. |
+| `tips_and_tricks` | 688 (15.3%) | 344 | Workflow tips. |
+| `session_context` | 688 (15.3%) | 296 | Session artifact folder. |
+
+The frequencies above are the ticket's recorded-traffic counts; the committed
+command reports the current dated corpus as 4,408 agent requests (see
+[Re-validation](#re-validation)).
+
+| Block | Decision | Rationale | Risk if trimmed |
+| --- | --- | --- | --- |
+| `system.identity` (first seven lines) | **Replace** | Fixed policy/formatting text shared by every agent request; names no tool. The class-agnostic identity rule rewrites it exactly as chat. | Policy/formatting wording drift; opt-in and dry-run first. |
+| `environment_context` | **Keep** | Task-specific working directory, repository and OS; needed for correct paths and commands. | Wrong paths or OS commands. |
+| `tool_calling` | **Keep** | Governs background-agent and parallelism behaviour. | Weaker parallel tool use. |
+| `prohibited_actions` | **Keep** | Security/privacy policy. | Unsafe behaviour. |
+| `tools` | **Keep** | Tool-use, delegation and completion guidance; tool-linked. | Malformed tool calls or wrong delegation. |
+| `code_change_instructions` | **Keep** | Directs code edits and validation. | Weaker edit quality. |
+| `environment_limitations` | **Keep** | Non-sandboxed environment warning and contains `prohibited_actions`. | Unsafe assumptions about isolation. |
+| `file_folder_and_symbol_links` | **Replace** | Presentation-only link formatting; the compact instruction keeps the rule. | Minor link-formatting drift. |
+| `github_reference_formatting` | **Replace** | Presentation-only reference formatting; the compact instruction keeps the rule. | Minor reference-formatting drift. |
+| `task_completion` | **Keep** | Completion-tool signal. | The agent never signals completion. |
+| `system_notifications` | **Keep** | Runtime notification handling. | Mis-handled notifications. |
+| `tips_and_tricks` | **Keep** | Workflow tips whose purpose is established; no ablation evidence. | Minor workflow drift. |
+| `session_context` | **Keep** | Session artifact folder path. | Lost session artifacts. |
+
+Conservative default applied: only the shared seven-line prefix and the two
+presentation-only formatting blocks are trimmed. Every tool-, safety-,
+environment-, and task-linked block is kept.
+
 ## Starter rule set
 
-The shipped example has three rules. All are system-only, as required by #153's
-safety invariants. The patterns are structural (tag/line anchors, not copied
-prompt prose); they intentionally stop matching if the client changes the
-structure, which is what #154 detects.
+The shipped example has five rules. All are system-only, as required by #153's
+safety invariants. The patterns are structural (tag/line anchors plus one
+idempotence sentinel that references the rule's own replacement, never client
+prose); they intentionally stop matching if the client changes the structure,
+which is what #154 detects.
 
-| Rule id | Decision | Evidence class | Action | Match rate | Median saved / match | Total saved (corpus) |
-| --- | --- | --- | --- | ---: | ---: | ---: |
-| `replace-identity-policy` | Replace | `system.identity` | `sub` | 2,084 / 2,084 (100%) | 243 chars | 506,412 chars |
-| `compact-output-formatting-tail` | Replace | `system.output_formatting` | `sub` | 2,084 / 2,084 (100%) | 115 chars | 239,660 chars |
-| `discard-output-formatting-example` | Discard | `system.output_formatting.example` | `sub` | 2,084 / 2,084 (100%) | 195 chars | 407,622 chars |
+| Rule id | Decision | Evidence class | Action | user match rate | user median saved / match | agent match rate | agent median saved / match |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| `replace-identity-policy` | Replace | `system.identity` | `sub` | 6,730 / 6,730 (100%) | 98 chars | 4,408 / 4,408 (100%) | 138 chars |
+| `compact-output-formatting-tail` | Replace | `system.output_formatting` | `sub` | 3,053 / 6,730 (45.4%) | 115 chars | 0 / 4,408 (0%) | — |
+| `discard-output-formatting-example` | Discard | `system.output_formatting.example` | `sub` | 3,064 / 6,730 (45.5%) | 195 chars | 165 / 4,408 (3.7%) | 668 chars |
+| `compact-file-folder-symbol-links` | Replace | `system.file_folder_and_symbol_links` | `sub` | 0 / 6,730 (0%) | — | 589 / 4,408 (13.4%) | 999 chars |
+| `compact-github-reference-formatting` | Replace | `system.github_reference_formatting` | `sub` | 0 / 6,730 (0%) | — | 589 / 4,408 (13.4%) | 499 chars |
 
 Patterns:
 
 | Rule id | Structural pattern | What it does |
 | --- | --- | --- |
-| `replace-identity-policy` | `\A(?:[^\n]*\n){7}(?=<instructions>)` | Replaces exactly the seven-line identity/policy prefix before the first instructions block. |
+| `replace-identity-policy` | `\A(?!You are GitHub Copilot)(?:[^\n]*\n){7}` | Replaces the first seven lines on both shapes; the negative lookahead for the rule's own replacement keeps it idempotent. |
 | `compact-output-formatting-tail` | `(?<=</example>)\n[\s\S]{150,}?(?=</outputFormatting>)` | Replaces the verbose formatting tail after the example; leaves the Markdown instruction before the example intact. |
-| `discard-output-formatting-example` | `<example>[\s\S]*?</example>\n?` | Removes the illustrative example block. |
+| `discard-output-formatting-example` | `<example>[\s\S]*?</example>\n?` | Removes illustrative example blocks. |
+| `compact-file-folder-symbol-links` | `<file_folder_and_symbol_links>[\s\S]*?</file_folder_and_symbol_links>\n?` | Replaces the presentation-only link block with a compact untagged instruction. |
+| `compact-github-reference-formatting` | `<github_reference_formatting>[\s\S]*?</github_reference_formatting>\n?` | Replaces the presentation-only reference block with a compact untagged instruction. |
 
 Rule order matters: the formatting-tail rule runs before the example is removed.
 After that removal its look-behind no longer matches. The tail rule also has a
 150-character floor, so its 94-character replacement cannot re-match it. The
-identity rule's seven-line anchor no longer matches after it has been rewritten,
-and the example rule has nothing left to match. Each rule is therefore a no-op
-on its own output, as well as on the full set. The script reports
+identity rule's negative lookahead fails on its own output (the output starts
+with `You are GitHub Copilot`). The two agent formatting rules replace a tagged
+block with untagged original wording, so their patterns have nothing left to
+match. Each rule is therefore a no-op on its own output, as well as on the full
+set, on both the chat and agent fixtures. The script reports
 `idempotent: true` and `non_idempotent_requests: 0`; the test suite checks the
-same property against the synthetic fixture.
+same property against both synthetic fixtures.
 
 The engine field names follow #153's sketch: `when.role`,
 `when.content_regex`, optional `when.min_chars`, and
@@ -212,32 +294,28 @@ baseline; an engine that ignores unknown metadata keys is sufficient.
 
 ## Measured saving
 
-Applying the starter set to every unique request:
+Applying the committed example set to every unique request in the current dated
+corpus (11,152 requests: 6,730 `user`, 4,408 `agent`, 14 `other`):
 
-| Measure | Median | p95 |
-| --- | ---: | ---: |
-| Content characters saved | 553 | 553 |
-| Request-body characters saved | 572 | 572 |
-| Share of request body saved | 4.11% | 4.78% |
-| Share of message content saved | 7.07% | 7.88% |
-| Preamble characters before | 6,952 | 7,435 |
-| Preamble characters after | 6,399 | 6,882 |
-| Preamble share of body before | 49.82% | 58.08% |
-| Preamble share of trimmed body after | 47.79% | 56.15% |
-| Stable prefix before | 7,006 | 9,891 |
-| Stable prefix after | 6,453 | 9,299 |
+| Class | Requests | Changed | Median content saved | p95 content saved | Median share of request body | Median share of message content |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `user` | 6,730 | 6,730 | 98 chars | 553 chars | 3.78% | 2.81% |
+| `agent` | 4,408 | 4,408 | 138 chars | 1,636 chars | 0.99% | 1.77% |
+| `other` | 14 | 0 | 0 chars | 0 chars | 0% | 0% |
+| **All** | 11,152 | 11,138 | 138 chars | 1,636 chars | 2.65% | 2.35% |
 
-* Requests changed: 2,084 / 2,084.
-* Total content saved: 1,153,694 characters (sum of the three per-rule totals).
-* Stable-prefix sample: 2,071 consecutive turn pairs across 13 conversations.
-* Global common prefix across all requests: 1,100 characters before, 857 after.
-* Minimum/maximum per-request content saving: 553 / 760 characters. The spread
-  comes from six requests that carry a second `<example>` block; the identity
-  and single-example savings are constant.
+* Total content saved: **3,710,308 characters** (sum of the five per-rule
+  totals).
+* `saving.idempotent` is `true`; `saving.non_idempotent_requests` is `0`.
+* `rule_validation.errors` is empty and `rule_validation.rules` is 5.
+* Per-request-class rule rates and median savings are in
+  [Starter rule set](#starter-rule-set) and in the report's `request_classes`
+  and each rule's `by_class` field.
 
 The saving is intentionally concentrated in blocks whose removal cannot affect
-tool selection. The larger tool-linked blocks remain, so the current set is a
-safe starter baseline rather than an aggressive context reduction.
+tool selection: the shared policy/formatting prefix and two presentation-only
+agent blocks. The larger tool-linked and safety-linked blocks remain, so this
+set is a safe starter baseline rather than an aggressive context reduction.
 
 ## Open questions
 
@@ -275,8 +353,8 @@ the #153 dry-run and an A/B run before shipping.
 * This document contains no verbatim client prompt text. Rule patterns are
   structural anchors (`<instructions>`, `<example>`, tag boundaries, line
   counts), and replacement text is original wording.
-* The synthetic fixture uses invented content and example paths
-  (`/home/example/...`); it is not a copy of recorded traffic.
+* The synthetic fixtures use invented content and example paths
+  (`/home/example/...`); they are not a copy of recorded traffic.
 * The recorder already redacts `Authorization` and `Proxy-Authorization`.
   Credentials are neither needed nor present in the repository, this document,
   the fixture or the tests.
@@ -295,11 +373,12 @@ the #153 dry-run and an A/B run before shipping.
    The tests load the analysis script, so they exercise its rule engine,
    validator and corpus reader: schema, unique ids, system-only roles (including
    text that would match in a user message), a match for every rule on the
-   synthetic fixture, per-rule and full-set idempotence, preservation of the
-   tool-linked blocks, a bounded saving, live-file exclusion, a clean
-   empty-corpus report and that no prompt text reaches stdout. The aggregate
-   tests pin the percentile, shared-prefix, taxonomy, sample-floor, turn-semantics
-   and saving calculations behind the published figures.
+   chat and agent synthetic fixtures, per-rule and full-set idempotence on both
+   shapes, per-class match-rate reporting, preservation of the tool-linked
+   blocks, a bounded saving, live-file exclusion, a clean empty-corpus report
+   and that no prompt text reaches stdout. The aggregate tests pin the
+   percentile, shared-prefix, taxonomy, sample-floor, turn-semantics and saving
+   calculations behind the published figures.
 3. **Load it through #153.** `PROMPT_TRIM_ENABLED=true` with the example file;
    confirm validation succeeds. An invalid or unreadable file must log `ERROR`
    once and disable trimming while requests are still served.
@@ -331,50 +410,60 @@ script already emits every metric the thresholds compare.
 
 ### Baseline
 
-Measured in [#152](https://github.com/ggeorgovassilis/llm-gauze/issues/152) on
-the corpus above (2,084 requests, five dated files, 13 conversations) with
-`config/prompt_rules.example.json`. The corpus was captured with prompt
-trimming off (`PROMPT_TRIM_ENABLED=false`, the default;
-[#152](https://github.com/ggeorgovassilis/llm-gauze/issues/152) predates
-[#153](https://github.com/ggeorgovassilis/llm-gauze/issues/153)).
-That matters because the record holds the forwarded `request_body`, which is
-post-trim whenever trimming is applied and not in dry-run, so these baselines
-describe the client's text before any rule ran. A re-validation corpus must be
-captured under the same condition (step 1) or it is not comparable.
+Measured in [#171](https://github.com/ggeorgovassilis/llm-gauze/issues/171) on
+the current dated corpus (11,152 unique requests: 6,730 `user`, 4,408 `agent`,
+14 `other`) with `config/prompt_rules.example.json`. The dated records were
+captured with prompt trimming off or in dry-run, so each record's forwarded
+`request_body` still carries the client's pre-trim preamble. A re-validation
+corpus must be captured under the same condition (step 1) or it is not
+comparable.
 
-| Rule id | Baseline match rate | Baseline median saved / match |
-| --- | ---: | ---: |
-| `replace-identity-policy` | 100% (2,084 / 2,084) | 243 chars |
-| `compact-output-formatting-tail` | 100% (2,084 / 2,084) | 115 chars |
-| `discard-output-formatting-example` | 100% (2,084 / 2,084) | 195 chars |
+Per rule, per request class:
 
-The aggregate baseline is **553 content characters per request** (p95 553),
-**4.11%** of the request body and **7.07%** of message content. The preamble
-falls from 6,952 to 6,399 characters (median) and the stable prefix from 7,006
-to 6,453. Per-rule totals and the full saving table are in
-[Starter rule set](#starter-rule-set) and [Measured saving](#measured-saving).
+| Rule id | user match rate | user median saved / match | agent match rate | agent median saved / match |
+| --- | ---: | ---: | ---: | ---: |
+| `replace-identity-policy` | 100% (6,730 / 6,730) | 98 chars | 100% (4,408 / 4,408) | 138 chars |
+| `compact-output-formatting-tail` | 45.4% (3,053 / 6,730) | 115 chars | 0% (0 / 4,408) | — |
+| `discard-output-formatting-example` | 45.5% (3,064 / 6,730) | 195 chars | 3.7% (165 / 4,408) | 668 chars |
+| `compact-file-folder-symbol-links` | 0% (0 / 6,730) | — | 13.4% (589 / 4,408) | 999 chars |
+| `compact-github-reference-formatting` | 0% (0 / 6,730) | — | 13.4% (589 / 4,408) | 499 chars |
+
+Per-class aggregate baselines:
+
+| Class | Median content saved / request | Median share of request body | Median share of message content |
+| --- | ---: | ---: | ---: |
+| `user` | 98 chars | 3.78% | 2.81% |
+| `agent` | 138 chars | 0.99% | 1.77% |
+
+The corpus-wide aggregate is **138 content characters per request** (p95 1,636),
+**2.65%** of the request body and **2.35%** of message content. Full tables are
+in [Starter rule set](#starter-rule-set) and [Measured saving](#measured-saving).
 
 ### Regression thresholds
 
-A result is a regression when a row falls below its threshold:
+A result is a regression when a row falls below its threshold. Compare per
+request class; a corpus-wide rate hides a class that stopped matching.
 
-| Signal | Baseline | Regression when below |
-| --- | ---: | ---: |
-| `replace-identity-policy` match rate | 100% | 50% |
-| `compact-output-formatting-tail` match rate | 100% | 50% |
-| `discard-output-formatting-example` match rate | 100% | 50% |
-| `replace-identity-policy` median saved / match | 243 chars | 121.5 chars |
-| `compact-output-formatting-tail` median saved / match | 115 chars | 57.5 chars |
-| `discard-output-formatting-example` median saved / match | 195 chars | 97.5 chars |
-| Aggregate median content saved / request | 553 chars | 276.5 chars |
-| Median share of request body saved | 4.11% | 2.055% |
-| Median share of message content saved | 7.07% | 3.535% |
+| Rule id | Class | Baseline match rate | Regression when below | Baseline median saved / match | Regression when below |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `replace-identity-policy` | user | 100% | 50% | 98 chars | 49 chars |
+| `replace-identity-policy` | agent | 100% | 50% | 138 chars | 69 chars |
+| `compact-output-formatting-tail` | user | 45.4% | 22.7% | 115 chars | 57.5 chars |
+| `discard-output-formatting-example` | user | 45.5% | 22.75% | 195 chars | 97.5 chars |
+| `discard-output-formatting-example` | agent | 3.7% | 1.85% | 668 chars | 334 chars |
+| `compact-file-folder-symbol-links` | agent | 13.4% | 6.7% | 999 chars | 499.5 chars |
+| `compact-github-reference-formatting` | agent | 13.4% | 6.7% | 499 chars | 249.5 chars |
+
+| Class | Median content saved / request | Regression when below | Median share of request body | Regression when below | Median share of message content | Regression when below |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `user` | 98 chars | 49 chars | 3.78% | 1.89% | 2.81% | 1.405% |
+| `agent` | 138 chars | 69 chars | 0.99% | 0.495% | 1.77% | 0.885% |
 
 The thresholds are proportional (half the baseline): compare rates and medians,
 not raw match counts, because a re-validation corpus can be smaller. Any single
-row crossing its threshold is a regression for that rule. The common case is a
-rule that stops matching entirely: its match rate falls to 0% and the aggregate
-saving loses that rule's contribution.
+row crossing its threshold is a regression for that rule in that class. The
+common case is a rule that stops matching entirely: its match rate falls to 0%
+and the class aggregate saving loses that rule's contribution.
 
 A run is only comparable when `saving.idempotent` is `true` and
 `rule_validation.errors` is empty. If either check fails, file a bug ticket
@@ -400,7 +489,7 @@ instead of treating the result as drift.
    body, the analysis applies the rules to their own output, and the idempotent
    rules match nothing, so nearly every rule reports 0% — a false regression
    that is not drift. Do not reuse `data/`: it
-   still holds the five baseline `records-*.jsonl` files, and the script reads
+   still holds the baseline `records-*.jsonl` files, and the script reads
    every matching file in the supplied directory, so fresh traffic would be
    aggregated with the baseline and a rule that stopped matching could never
    cross the thresholds. Confirm the directory contains no `records-*.jsonl`
@@ -425,36 +514,37 @@ instead of treating the result as drift.
    directory that was read. Note the file hashes so the run is reproducible. A
    corpus below the floor, or one that includes baseline files, is not
    comparable.
-3. **Confirm the capture was untrimmed.** Before trusting any match rate, check
-   a chat-completion record and verify that its system `request_body` still
-   carries the `<example>` block that `discard-output-formatting-example`
-   targets. The committed set applies all three rules, so the block's presence
-   shows only that `discard-output-formatting-example` did not remove it; it
-   does not show that the identity and formatting-tail rules had not run,
-   because those rules can apply while leaving the block in place. Counting
-   marker occurrences keeps prompt text off the terminal and out of the
-   report:
+3. **Confirm the capture was untrimmed, per class.** Before trusting any match
+   rate, check both request shapes. For a chat/Ask record
+   (`x-initiator: user`), verify that its system `request_body` still carries
+   the `<example>` block that `discard-output-formatting-example` targets. For
+   an agent record (`x-initiator: agent`), verify that its system
+   `request_body` still carries `<file_folder_and_symbol_links>`, which
+   `compact-file-folder-symbol-links` targets. The committed set applies five
+   rules; a block's presence shows only that the rule targeting it did not
+   remove it, not that earlier rules had not run. Counting marker occurrences
+   keeps prompt text off the terminal and out of the report:
 
    ```bash
    jq -r '.request_body | fromjson? | .messages[]? | select(.role == "system") | .content' \
      data/revalidation-2026-10/records-*.jsonl | grep -c '<example>'
+   jq -r '.request_body | fromjson? | .messages[]? | select(.role == "system") | .content' \
+     data/revalidation-2026-10/records-*.jsonl | grep -c '<file_folder_and_symbol_links>'
    ```
 
    A count near zero can mean either that the corpus was captured with trimming
    applied or that the client no longer emits the block. First confirm step 1's
    capture settings. If the capture ran with `PROMPT_TRIM_ENABLED=false` or
-   `PROMPT_TRIM_DRY_RUN=true` and the count is still near zero, treat the
+   `PROMPT_TRIM_DRY_RUN=true` and a count is still near zero, treat the
    missing block as drift and continue to step 4; discard and recapture only
    when step 1's settings were not met. Do not infer the capture condition from
    `prompt_trim` entries — they record rule applications, not whether the
-   forwarded body was trimmed, and dry-run also writes them. This check only
-   sees the example block: drift confined to the
-   `discard-output-formatting-example` pattern while the other two rules still
-   apply leaves `<example>` in place, so treat the per-rule match rates in step
-   5 as the authoritative signal for that rule.
+   forwarded body was trimmed, and dry-run also writes them. These checks only
+   see the example and file-link blocks; treat the per-class match rates in
+   step 5 as the authoritative signal for every rule.
 4. **Run the committed analysis command** against the isolated directory (the
-   same script and committed example rules as
-   [#152](https://github.com/ggeorgovassilis/llm-gauze/issues/152)):
+   same script and committed example rules as the
+   [#171](https://github.com/ggeorgovassilis/llm-gauze/issues/171) baseline):
 
    ```bash
    ./scripts/analyse-prompt-preambles --data-dir data/revalidation-2026-10
@@ -465,13 +555,16 @@ instead of treating the result as drift.
    `records.jsonl`), prints aggregates only and never emits prompt text. Use
    `--rules` only to check a different deployed rule file, and say so in the
    result, because the baselines above are for the committed example set.
-5. **Compare per-rule results.** For each entry in `rules`, read `match_rate`
-   and `median_chars_saved_per_matched_request` and check them against the
-   threshold table. Check `matched_requests` too when the corpus size changed.
-6. **Compare the aggregate saving.** In `saving`, read
-   `content_chars_saved.median`, `share_of_request_body.median` and
-   `share_of_message_content.median`. The p95 values are informative but are
-   not thresholds.
+5. **Compare per-rule results per class.** For each entry in `rules`, read
+   `by_class.user` and `by_class.agent` (`match_rate` and
+   `median_chars_saved_per_matched_request`) and check them against the
+   per-class threshold table. Check `matched_requests` too when the class size
+   changed. The corpus-wide `match_rate` is still reported, but the per-class
+   values are the thresholds.
+6. **Compare the per-class aggregate saving.** In `request_classes`, read
+   `user.saving` and `agent.saving`: `content_chars_saved.median`,
+   `share_of_request_body.median` and `share_of_message_content.median`. The
+   p95 values are informative but are not thresholds.
 7. **Act on a crossed threshold.** File a new follow-up ticket to update or
    retire the stale rule. Include the rule id, baseline versus observed match
    rate and saving, the command, the gateway commit and the corpus manifest

@@ -8,7 +8,7 @@
       "match_rate": 1.0,
       "when": {
         "role": "system",
-        "content_regex": "\\A(?:[^\\n]*\\n){7}(?=<instructions>)"
+        "content_regex": "\\A(?:[^\\n]*\\n){7}(?=<instructions>|Use KaTeX)"
       },
       "then": {
         "action": "sub",
@@ -55,6 +55,34 @@
       "then": {
         "action": "sub",
         "replacement": "<outputFormatting>\nUse Markdown formatting. Emit valid JSON where structured output is required.\n</outputFormatting>"
+      }
+    },
+    {
+      "id": "compact-file-folder-symbol-links",
+      "evidence_class": "system.file_folder_and_symbol_links",
+      "decision": "Replace",
+      "match_rate": 0.153,
+      "when": {
+        "role": "system",
+        "content_regex": "<file_folder_and_symbol_links>[\\s\\S]*?</file_folder_and_symbol_links>\\n?"
+      },
+      "then": {
+        "action": "sub",
+        "replacement": "Use Markdown links for files, folders, and symbols: use the name as the link text and the absolute path as the target, with / separators; wrap paths with spaces in angle brackets.\n"
+      }
+    },
+    {
+      "id": "compact-github-reference-formatting",
+      "evidence_class": "system.github_reference_formatting",
+      "decision": "Replace",
+      "match_rate": 0.153,
+      "when": {
+        "role": "system",
+        "content_regex": "<github_reference_formatting>[\\s\\S]*?</github_reference_formatting>\\n?"
+      },
+      "then": {
+        "action": "sub",
+        "replacement": "Use owner/repo#number for references outside the current repository; use #number only for the current repository.\n"
       }
     }
   ]

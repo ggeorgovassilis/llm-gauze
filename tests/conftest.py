@@ -29,6 +29,9 @@ from mock_upstream import MockUpstream
 ROOT = Path(__file__).resolve().parents[1]
 ANALYSIS_SCRIPT = ROOT / "scripts" / "analyse-prompt-preambles"
 COPILOT_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "copilot_request_body.json"
+COPILOT_AGENT_FIXTURE = (
+    Path(__file__).resolve().parent / "fixtures" / "copilot_agent_request_body.json"
+)
 
 
 @pytest.fixture(scope="session")
@@ -49,6 +52,12 @@ def copilot_body() -> dict[str, Any]:
 
 
 @pytest.fixture
+def copilot_agent_body() -> dict[str, Any]:
+    """A fresh copy of the synthetic Copilot agent-mode request body."""
+    return json.loads(COPILOT_AGENT_FIXTURE.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
 def make_record():
     """Factory building a recorded exchange (request + response) from a body."""
 
@@ -58,12 +67,16 @@ def make_record():
         *,
         session: str = "session-1",
         timestamp: float = 1.0,
+        initiator: str | None = None,
     ) -> dict[str, Any]:
         response = {"choices": [{"message": {"role": "assistant", "content": "done"}}]}
+        headers = {"x-interaction-id": session}
+        if initiator is not None:
+            headers["x-initiator"] = initiator
         return {
             "request_id": request_id,
             "timestamp": timestamp,
-            "request_headers": {"x-interaction-id": session},
+            "request_headers": headers,
             "request_body": json.dumps(body, separators=(",", ":")),
             "response_body": json.dumps(response),
         }

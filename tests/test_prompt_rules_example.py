@@ -36,6 +36,17 @@ _KEPT_SYSTEM_BLOCKS = (
     "{{VARIABLE}}",
 )
 
+_CHAT_RULE_IDS = {
+    "replace-identity-policy",
+    "compact-output-formatting-tail",
+    "discard-output-formatting-example",
+}
+
+_AGENT_RULE_IDS = {
+    "compact-file-folder-symbol-links",
+    "compact-github-reference-formatting",
+}
+
 
 @pytest.fixture(scope="module")
 def rules() -> list[dict[str, Any]]:
@@ -104,7 +115,7 @@ def test_fixture_is_copilot_shaped(copilot_body: dict[str, Any]) -> None:
     assert "VSCODE_USER_PROMPTS_FOLDER" in system
 
 
-def test_every_rule_matches_exactly_the_system_message(
+def test_every_rule_matches_only_the_system_message(
     analysis: Any,
     copilot_body: dict[str, Any],
     rules: list[dict[str, Any]],
@@ -113,7 +124,9 @@ def test_every_rule_matches_exactly_the_system_message(
         matched = [
             message for message in copilot_body["messages"] if analysis.rule_matches(rule, message)
         ]
-        assert [message["role"] for message in matched] == ["system"], rule["id"]
+        assert all(message["role"] == "system" for message in matched), rule["id"]
+        if rule["id"] in _CHAT_RULE_IDS:
+            assert [message["role"] for message in matched] == ["system"], rule["id"]
 
 
 def test_rules_trim_only_identity_and_output_formatting_example(
@@ -146,7 +159,7 @@ def test_rules_trim_only_identity_and_output_formatting_example(
     assert {key: value for key, value in transformed.items() if key != "messages"} == {
         key: value for key, value in body.items() if key != "messages"
     }
-    assert {change["rule"] for change in changes} == {rule["id"] for rule in rules}
+    assert {change["rule"] for change in changes} == _CHAT_RULE_IDS
 
 
 def test_each_rule_is_a_no_op_on_its_own_output(
@@ -223,7 +236,7 @@ def test_main_reports_evidence_without_prompt_text(
     assert report["corpus"]["sample_floor"]["met"] is False
     assert report["saving"]["requests_changed"] == 1
     assert report["saving"]["idempotent"] is True
-    assert [rule["match_rate"] for rule in report["rules"]] == [1.0, 1.0, 1.0]
+    assert [rule["match_rate"] for rule in report["rules"]] == [1.0, 1.0, 1.0, 0.0, 0.0]
     assert "synthetic coding assistant" not in out
     assert "Add a unit test for the parser" not in out
 
@@ -238,5 +251,120 @@ def test_main_reports_an_empty_corpus_without_crashing(
 
     assert report["corpus"]["totals"]["requests"] == 0
     assert report["corpus"]["sample_floor"]["met"] is False
-    assert [rule["match_rate"] for rule in report["rules"]] == [0.0, 0.0, 0.0]
+    assert [rule["match_rate"] for rule in report["rules"]] == [0.0, 0.0, 0.0, 0.0, 0.0]
     assert report["saving"]["idempotent"] is True
+
+
+def test_agent_fixture_is_copilot_shaped(copilot_agent_body: dict[str, Any]) -> None:
+    assert {"messages", "model", "stream", "tools"} <= set(copilot_agent_body)
+    assert copilot_agent_body["messages"][0]["role"] == "system"
+    system = copilot_agent_body["messages"][0]["content"]
+    for tag in (
+        "<code_change_instructions>",
+        "<file_folder_and_symbol_links>",
+        "<github_reference_formatting>",
+    ):
+        assert tag in system
+    assert "Use KaTeX syntax for math notation." in system
+
+
+def test_agent_rules_match_only_the_agent_system_message(
+    analysis: Any,
+    copilot_agent_body: dict[str, Any],
+    rules: list[dict[str, Any]],
+) -> None:
+    by_id = {rule["id"]: rule for rule in rules}
+    for rule_id in _AGENT_RULE_IDS | {"replace-identity-policy"}:
+        rule = by_id[rule_id]
+        matched = [
+            message
+            for message in copilot_agent_body["messages"]
+            if analysis.rule_matches(rule, message)
+        ]
+        assert [message["role"] for message in matched] == ["system"], rule_id
+
+
+def test_agent_rules_trim_the_agent_preamble(
+    analysis: Any,
+    copilot_agent_body: dict[str, Any],
+    rules: list[dict[str, Any]],
+) -> None:
+    body = copilot_agent_body
+    original = body["messages"][0]["content"]
+
+    transformed, changes = analysis.apply_rules(body, rules)
+    system = transformed["messages"][0]["content"]
+
+    assert original.splitlines()[0] not in system
+    assert "You are GitHub Copilot" in system
+    assert "Use KaTeX syntax for math notation." in system
+    assert "<file_folder_and_symbol_links>" not in system
+    assert "Use Markdown links for files, folders, and symbols:" in system
+    assert "<github_reference_formatting>" not in system
+    assert "Use owner/repo#number" in system
+    assert "<code_change_instructions>" in system
+
+    saved = len(original) - len(system)
+    assert saved > 0
+    assert transformed["messages"][1:] == body["messages"][1:]
+    assert {key: value for key, value in transformed.items() if key != "messages"} == {
+        key: value for key, value in body.items() if key != "messages"
+    }
+    assert {change["rule"] for change in changes} == _AGENT_RULE_IDS | {"replace-identity-policy"}
+
+
+def test_each_rule_is_a_no_op_on_the_agent_fixture(
+    analysis: Any,
+    copilot_agent_body: dict[str, Any],
+    rules: list[dict[str, Any]],
+) -> None:
+    for rule in rules:
+        once, _ = analysis.apply_rules(copilot_agent_body, [rule])
+        twice, changes = analysis.apply_rules(once, [rule])
+        assert twice == once, rule["id"]
+        assert changes == [], rule["id"]
+
+
+def test_the_full_rule_set_is_idempotent_on_the_agent_fixture(
+    analysis: Any,
+    copilot_agent_body: dict[str, Any],
+    rules: list[dict[str, Any]],
+) -> None:
+    once, _ = analysis.apply_rules(copilot_agent_body, rules)
+    twice, changes = analysis.apply_rules(once, rules)
+    assert twice == once
+    assert changes == []
+
+
+def test_main_reports_per_class_match_rates(
+    analysis: Any,
+    copilot_body: dict[str, Any],
+    copilot_agent_body: dict[str, Any],
+    make_record: Any,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    records = [
+        make_record("user-1", copilot_body, initiator="user"),
+        make_record("agent-1", copilot_agent_body, initiator="agent"),
+    ]
+    (tmp_path / "records-20260101-000000.jsonl").write_text(
+        "\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8"
+    )
+
+    assert analysis.main(["--data-dir", str(tmp_path), "--rules", str(RULES_PATH)]) == 0
+    report = json.loads(capsys.readouterr().out)
+
+    assert report["request_classes"]["user"]["requests"] == 1
+    assert report["request_classes"]["agent"]["requests"] == 1
+    assert report["request_classes"]["agent"]["saving"]["requests_changed"] == 1
+
+    by_id = {rule["id"]: rule for rule in report["rules"]}
+    assert by_id["replace-identity-policy"]["by_class"]["user"]["match_rate"] == 1.0
+    assert by_id["replace-identity-policy"]["by_class"]["agent"]["match_rate"] == 1.0
+    assert by_id["compact-file-folder-symbol-links"]["by_class"]["user"]["match_rate"] == 0.0
+    assert by_id["compact-file-folder-symbol-links"]["by_class"]["agent"]["match_rate"] == 1.0
+    assert by_id["compact-github-reference-formatting"]["by_class"]["user"]["match_rate"] == 0.0
+    assert by_id["compact-github-reference-formatting"]["by_class"]["agent"]["match_rate"] == 1.0
+    assert by_id["compact-output-formatting-tail"]["by_class"]["user"]["match_rate"] == 1.0
+    assert by_id["compact-output-formatting-tail"]["by_class"]["agent"]["match_rate"] == 0.0

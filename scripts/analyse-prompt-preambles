@@ -289,6 +289,23 @@ def raw_request_body(record: dict) -> str | None:
     return body if isinstance(body, str) else None
 
 
+def request_class(record: dict) -> str:
+    """Return the request class used by the per-class baselines.
+
+    Copilot shapes track the ``x-initiator`` header rather than the client
+    version: ``user`` is chat/Ask and ``agent`` is agent mode.  Records without
+    a recognised initiator are reported as ``other`` so a mixed corpus can
+    still be compared per class.
+    """
+    headers = record.get("request_headers")
+    if not isinstance(headers, dict):
+        return "other"
+    initiator = headers.get("x-initiator")
+    if initiator in {"user", "agent"}:
+        return initiator
+    return "other"
+
+
 def request_body(record: dict) -> dict:
     body = raw_request_body(record)
     if body is None:
@@ -644,7 +661,18 @@ def main(argv: list[str] | None = None) -> int:
     applied_rule_requests: dict[str, set[str]] = defaultdict(set)
     rule_saved_per_match: dict[str, list[int]] = defaultdict(list)
 
+    class_requests: Counter[str] = Counter()
+    class_changed: Counter[str] = Counter()
+    class_content_saved: dict[str, list[int]] = defaultdict(list)
+    class_body_saved: dict[str, list[int]] = defaultdict(list)
+    class_request_share: dict[str, list[float]] = defaultdict(list)
+    class_content_share: dict[str, list[float]] = defaultdict(list)
+    class_rule_matched: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    class_rule_saved: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+
     for request_id, body in bodies.items():
+        cls = request_class(unique[request_id])
+        class_requests[cls] += 1
         transformed, changes = apply_rules(body, rules)
         transformed_again, _ = apply_rules(transformed, rules)
         if json.dumps(transformed, sort_keys=True, ensure_ascii=False) != json.dumps(
@@ -661,6 +689,8 @@ def main(argv: list[str] | None = None) -> int:
             rule_chars_saved[rule_id] += saved
             rule_chars_before[rule_id] += int(change["chars_before"])
             rule_saved_per_match[rule_id].append(saved)
+            class_rule_matched[rule_id][cls].add(request_id)
+            class_rule_saved[rule_id][cls].append(saved)
 
         before_content = sum(
             len(message_content(message))
@@ -675,14 +705,21 @@ def main(argv: list[str] | None = None) -> int:
         saved = before_content - after_content
         if saved:
             changed_requests += 1
+            class_changed[cls] += 1
         content_saved.append(saved)
         content_share.append(saved / before_content if before_content else 0.0)
+        class_content_saved[cls].append(saved)
+        class_content_share[cls].append(saved / before_content if before_content else 0.0)
         original_body = raw_request_body(unique[request_id])
         serialised = json.dumps(transformed, ensure_ascii=False, separators=(",", ":"))
         if original_body is not None:
             body_saved.append(len(original_body) - len(serialised))
+            class_body_saved[cls].append(len(original_body) - len(serialised))
         if original_body:
             request_share.append((len(original_body) - len(serialised)) / len(original_body))
+            class_request_share[cls].append(
+                (len(original_body) - len(serialised)) / len(original_body)
+            )
         messages = [m for m in body.get("messages", []) if isinstance(m, dict)]
         system_content = next(
             (message_content(m) for m in messages if m.get("role") == "system"), ""
@@ -782,6 +819,18 @@ def main(argv: list[str] | None = None) -> int:
     rules_report = []
     for rule in rules:
         rule_id = str(rule.get("id"))
+        by_class: dict[str, dict[str, Any]] = {}
+        for cls in sorted(class_requests):
+            matched_requests = len(class_rule_matched[rule_id].get(cls, set()))
+            denominator = class_requests[cls]
+            per_class_saved = class_rule_saved[rule_id].get(cls, [])
+            by_class[cls] = {
+                "matched_requests": matched_requests,
+                "match_rate": (round(matched_requests / denominator, 6) if denominator else 0.0),
+                "median_chars_saved_per_matched_request": statistics.median(per_class_saved)
+                if per_class_saved
+                else 0,
+            }
         rules_report.append(
             {
                 "id": rule_id,
@@ -801,8 +850,22 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 if rule_saved_per_match[rule_id]
                 else 0,
+                "by_class": by_class,
             }
         )
+
+    request_classes: dict[str, dict[str, Any]] = {}
+    for cls in sorted(class_requests):
+        request_classes[cls] = {
+            "requests": class_requests[cls],
+            "saving": {
+                "requests_changed": class_changed[cls],
+                "content_chars_saved": summary(class_content_saved[cls]),
+                "body_chars_saved": summary(class_body_saved[cls]),
+                "share_of_request_body": summary(class_request_share[cls]),
+                "share_of_message_content": summary(class_content_share[cls]),
+            },
+        }
 
     report = {
         "command": shlex.join([program, *raw_argv]),
@@ -839,12 +902,14 @@ def main(argv: list[str] | None = None) -> int:
             "preamble_share_of_trimmed_body_after": "post-trim preamble divided by the trimmed serialised request body",
             "missing_request_body": "records whose request_body is absent, null or not a string; excluded from body-size statistics and counted per file and in totals",
             "stable_prefix": "longest common prefix of concatenated message contents for consecutive requests in one conversation (x-interaction-id), plus the prefix common to all requests",
+            "request_class": "the request's x-initiator header: user (chat/Ask), agent (agent mode), or other when absent/unrecognised",
         },
         "taxonomy": taxonomy,
         "request_sizes": {key: summary(values) for key, values in request_sizes.items()},
         "stable_prefix_before": before_prefix,
         "stable_prefix_after": after_prefix,
         "rules": rules_report,
+        "request_classes": request_classes,
         "saving": {
             "requests_changed": changed_requests,
             "content_chars_saved": summary(content_saved),

@@ -18,6 +18,9 @@ from typing import Any
 import pytest
 
 RULES_PATH = Path(__file__).resolve().parents[1] / "config" / "prompt_rules.example.json"
+VSCODE_RULES_PATH = (
+    Path(__file__).resolve().parents[1] / "config" / "prompt_rules.vscode.example.json"
+)
 
 
 def _with_session_id(body: dict[str, Any], value: str) -> None:
@@ -471,3 +474,87 @@ def test_corpus_excluded_path_follows_the_data_dir(
     assert report["corpus"]["excluded"] == [
         f"{tmp_path / 'records.jsonl'} (live, still-growing file)"
     ]
+
+
+def test_main_reports_recorded_trimming_from_prompt_trim_entries(
+    analysis: Any,
+    make_record: Any,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    document = json.loads(VSCODE_RULES_PATH.read_text(encoding="utf-8"))
+    replacements = [
+        rule["then"]["replacement"]
+        for rule in document["rules"]
+        if rule["then"].get("action") == "sub" and rule["then"].get("replacement")
+    ]
+    post_trim_system = "".join(replacements)
+
+    record = make_record(
+        "r1",
+        {
+            "model": "synthetic",
+            "messages": [
+                {"role": "system", "content": post_trim_system},
+                {"role": "user", "content": "hi"},
+            ],
+        },
+        initiator="user",
+    )
+    record["prompt_trim"] = [
+        {
+            "kind": "prompt_trim",
+            "rule": "replace-identity-policy",
+            "index": 0,
+            "role": "system",
+            "action": "sub",
+            "chars_before": 16716,
+            "chars_after": 16000,
+        },
+        {
+            "kind": "prompt_trim",
+            "rule": "compact-general-instructions",
+            "index": 0,
+            "role": "system",
+            "action": "sub",
+            "chars_before": 16000,
+            "chars_after": 14000,
+        },
+        {
+            "kind": "prompt_trim",
+            "rule": "compact-tool-use-instructions",
+            "index": 0,
+            "role": "system",
+            "action": "sub",
+            "chars_before": 14000,
+            "chars_after": 13000,
+        },
+        {
+            "kind": "prompt_trim",
+            "rule": "replace-output-formatting",
+            "index": 0,
+            "role": "system",
+            "action": "sub",
+            "chars_before": 13000,
+            "chars_after": 12440,
+        },
+    ]
+    _write_corpus(
+        tmp_path,
+        {"records-20260101-000000.jsonl": [record]},
+    )
+
+    assert analysis.main(["--data-dir", str(tmp_path), "--rules", str(VSCODE_RULES_PATH)]) == 0
+    report = json.loads(capsys.readouterr().out)
+
+    user = report["recorded_trimming"]["by_class"]["user"]
+    assert user["matched_requests"] == 1
+    assert user["system_chars_before"]["median"] == 16716
+    assert user["system_chars_after"]["median"] == 12440
+    assert user["chars_saved"]["median"] == 4276
+    assert user["forwarded_body_verification"] == {
+        "checked": 1,
+        "replacements_present": 1,
+        "original_prose_absent": 1,
+        "failures": 0,
+    }

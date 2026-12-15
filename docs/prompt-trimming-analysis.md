@@ -334,26 +334,32 @@ set is a safe starter baseline rather than an aggressive context reduction.
 
 ### Chat/Ask unchanged (December operator set)
 
-The ticket's acceptance criterion for chat/Ask is measured on the operator set
-(`config/prompt_rules.json`, byte-identical to
-`config/prompt_rules.vscode.example.json`) against the December dated traffic,
-whose forwarded `request_body` is already post-trim and whose `prompt_trim`
-entries record the applied changes. Deduplicating the eight December
-`records-202612*.jsonl` files by `request_id` and keeping `x-initiator: user`
-requests with `prompt_trim` entries:
+Reproduce with the committed command against a directory containing only the
+eight December dated files, using the tracked operator set
+(`config/prompt_rules.vscode.example.json`, byte-identical to the gitignored
+`config/prompt_rules.json`):
 
-* **1,176 matched user requests**; every one applies the same four rules in
-  order (`replace-identity-policy`, `compact-general-instructions`,
-  `compact-tool-use-instructions`, `replace-output-formatting`).
-* System message median **16,716 → 12,440 characters**, i.e. a median saving of
-  **4,276 characters**.
-* Forwarded-body verification: the three compact replacements
-  (`Infer the project’s languages and frameworks from context…`,
-  `Follow each tool’s JSON schema exactly…`, `Use Markdown formatting. Emit valid
-  JSON…`) are present, and the four original-prose markers
+```bash
+./scripts/analyse-prompt-preambles --data-dir <december-only-dir> \
+  --rules config/prompt_rules.vscode.example.json
+```
+
+The report's `recorded_trimming.by_class.user` reads the `prompt_trim` entries
+on the forwarded records (which are already post-trim in this corpus) rather
+than re-applying rules:
+
+* **1,176 matched user requests**; `rule_sequences` shows every one applies the
+  same four rules in order (`replace-identity-policy`,
+  `compact-general-instructions`, `compact-tool-use-instructions`,
+  `replace-output-formatting`).
+* System message median **16,716 → 12,440 characters** (`system_chars_before`
+  and `system_chars_after`), i.e. a median `chars_saved` of **4,276 characters**.
+* Forwarded-body verification (`forwarded_body_verification`):
+  `replacements_present` and `original_prose_absent` are both **1,176 / 1,176**
+  with `failures: 0` — every non-empty compact replacement is present in the
+  forwarded body and no matched rule still matches it, so the original prose
   (`You are a highly sophisticated…`, `If the user is requesting a code sample…`,
-  `Use proper Markdown formatting…`, `Follow Microsoft content policies.`) are
-  absent.
+  `Use proper Markdown formatting…`) does not leak through.
 
 This is the same figure the ticket quotes. The example-set `user` median of
 98 chars in [Measured saving](#measured-saving) is a different metric: it is the

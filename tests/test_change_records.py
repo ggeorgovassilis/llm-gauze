@@ -168,32 +168,32 @@ records = [{"kind": "tool_overflow"}]
     assert _kinds_in_source(source) == {"tool_overflow"}
 
 
-def _use_schema(monkeypatch, tmp_path, table: str) -> None:
+def _use_schema(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, table: str) -> None:
     """Point the guard at a temporary schema document containing ``table``."""
     schema = tmp_path / "record-schema.md"
     schema.write_text(f"## Change records\n\n{table}", encoding="utf-8")
     monkeypatch.setattr(f"{__name__}.SCHEMA", schema)
 
 
-def test_documented_change_keys_locates_fields_column_from_header(monkeypatch, tmp_path):
-    _use_schema(
-        monkeypatch,
-        tmp_path,
-        "| `kind` | Fields besides `kind` | Meaning | Emitted by |\n"
-        "| --- | --- | --- | --- |\n"
-        "| `example_kind` | `size`, `flag` | what | emitter |\n",
-    )
-    assert _documented_change_keys() == {"example_kind": {"size", "flag"}}
-
-
-def test_documented_change_keys_locates_kind_column_from_header(monkeypatch, tmp_path):
-    _use_schema(
-        monkeypatch,
-        tmp_path,
-        "| Meaning | `kind` | Emitted by | Fields besides `kind` |\n"
-        "| --- | --- | --- | --- |\n"
-        "| what | `example_kind` | emitter | `size`, `flag` |\n",
-    )
+@pytest.mark.parametrize(
+    "table",
+    [
+        (
+            "| `kind` | Fields besides `kind` | Meaning | Emitted by |\n"
+            "| --- | --- | --- | --- |\n"
+            "| `example_kind` | `size`, `flag` | what | emitter |\n"
+        ),
+        (
+            "| Meaning | `kind` | Emitted by | Fields besides `kind` |\n"
+            "| --- | --- | --- | --- |\n"
+            "| what | `example_kind` | emitter | `size`, `flag` |\n"
+        ),
+    ],
+)
+def test_documented_change_keys_locates_columns_from_headers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, table: str
+):
+    _use_schema(monkeypatch, tmp_path, table)
     assert _documented_change_keys() == {"example_kind": {"size", "flag"}}
 
 

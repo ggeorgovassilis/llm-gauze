@@ -114,6 +114,8 @@ Detection and remediation are separate, pluggable concerns — see
   classify a failure into a `Diagnosis`.
 - **Remediation** policies (`ExtractionPolicy`, `CoastPolicy`, `LoopRetryPolicy`, …)
   turn a diagnosis into behaviour — a re-submission or a content transform.
+- If a detector or remediation emits change records, document the exact
+  emitter shape in [`docs/record-schema.md`](docs/record-schema.md).
 - Add any new configuration to `source/app/config.py` with a `description`,
   `section`, and validation constraints (ranges, enum-like status codes).
   [`docs/configuration.md`](docs/configuration.md) and `.env.example` are

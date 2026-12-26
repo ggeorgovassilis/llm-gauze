@@ -5,7 +5,7 @@ import json
 import pytest
 from analysis_samples import sample_records, write_recording
 from app.analysis import Digest, Filter, Project, Read
-from app.analysis.cli import build_pipeline, main, parse_stage, render
+from app.analysis.cli import _validate_option, build_pipeline, main, parse_stage, render
 
 
 def _run(tmp_path, pipeline_spec, *extra):
@@ -71,6 +71,37 @@ def test_parse_stage_rejects_unknown_digest_options():
         parse_stage("digest stuck bogus=1")
     with pytest.raises(ValueError, match="unknown digest option.*max_texts"):
         parse_stage("digest narrative max_texts=1000")
+
+
+def test_parse_stage_rejects_duplicate_digest_options():
+    with pytest.raises(ValueError, match="duplicate digest option.*include_idle"):
+        parse_stage("digest stuck include_idle=true include_idle=false")
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "filter has_tool_calls=nope",
+        "filter retryable=1",
+        "read include_rotated=nope",
+        "read include_rotated=1",
+    ],
+)
+def test_parse_stage_rejects_malformed_boolean_values(spec):
+    with pytest.raises(ValueError, match="boolean \\(true or false\\)"):
+        parse_stage(spec)
+
+
+def test_parse_stage_accepts_strict_boolean_values():
+    filtered = parse_stage("filter has_tool_calls=FALSE,retryable=True")
+    assert filtered.criteria == {"has_tool_calls": False, "retryable": True}
+    read = parse_stage("read include_rotated=true")
+    assert read.include_rotated is True
+
+
+def test_validate_option_fails_closed_for_unknown_annotations():
+    with pytest.raises(ValueError, match="unsupported annotation"):
+        _validate_option("custom", "mode", "fast", str)
 
 
 @pytest.mark.parametrize(
@@ -260,6 +291,27 @@ def test_cli_reports_malformed_digest_option_values(tmp_path, capsys, spec, expe
     write_recording(tmp_path, sample_records())
     with pytest.raises(SystemExit) as exc:
         main(["read", str(tmp_path), "|", *spec])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert expected in err
+    assert "Traceback" not in err
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("filter has_tool_calls=nope", "requires a boolean"),
+        ("read include_rotated=nope", "requires a boolean"),
+        (
+            "digest stuck include_idle=true include_idle=false",
+            "duplicate digest option",
+        ),
+    ],
+)
+def test_cli_reports_hardened_option_errors(tmp_path, capsys, spec, expected):
+    write_recording(tmp_path, sample_records())
+    with pytest.raises(SystemExit) as exc:
+        main(["read", str(tmp_path), "|", *spec.split()])
     assert exc.value.code == 2
     err = capsys.readouterr().err
     assert expected in err

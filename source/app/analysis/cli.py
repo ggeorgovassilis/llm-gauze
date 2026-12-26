@@ -50,7 +50,6 @@ _TIMESTAMP_FILTER_KEYS = {"since", "until"}
 _OPTION_TYPES: dict[Any, tuple[str, tuple[type, ...]]] = {
     bool: ("a boolean (true or false)", (bool,)),
     int: ("an integer", (int,)),
-    float: ("a number", (int, float)),
 }
 
 
@@ -70,12 +69,24 @@ def _parse_value(text: str) -> Any:
         return text
 
 
+def _parse_bool(text: str, context: str) -> bool:
+    lowered = text.lower()
+    if lowered == "true":
+        return True
+    if lowered == "false":
+        return False
+    raise ValueError(f"{context} requires a boolean (true or false), got {text!r}")
+
+
 def _validate_option(digest: str, key: str, text: str, annotation: Any) -> Any:
     """Parse a ``key=value`` digest option and check it against the signature."""
     value = _parse_value(text)
     expected = _OPTION_TYPES.get(annotation)
     if expected is None:
-        return value
+        raise ValueError(
+            f"digest {digest!r} option {key!r} has unsupported annotation "
+            f"{annotation!r}; cannot validate {text!r}"
+        )
     description, accepted = expected
     # ``bool`` is a subclass of ``int``, so an ``int`` option must reject
     # ``true``/``false`` explicitly.
@@ -124,7 +135,7 @@ def parse_stage(text: str) -> Any:
             if key == "path":
                 target = value
             elif key == "include_rotated":
-                include_rotated = bool(_parse_value(value))
+                include_rotated = _parse_bool(value, "read option 'include_rotated'")
             else:
                 raise ValueError(f"unknown read option {key!r}")
         return Read(target, include_rotated=include_rotated)
@@ -135,7 +146,10 @@ def parse_stage(text: str) -> Any:
                 raise ValueError(
                     f"unknown filter {key!r}; choose from {', '.join(sorted(_FILTER_KEYS))}"
                 )
-            parsed = _parse_value(value)
+            if key in _BOOL_FILTER_KEYS:
+                parsed = _parse_bool(value, f"filter {key!r}")
+            else:
+                parsed = _parse_value(value)
             if key in _TIMESTAMP_FILTER_KEYS and (
                 isinstance(parsed, bool) or not isinstance(parsed, (int, float))
             ):
@@ -144,7 +158,7 @@ def parse_stage(text: str) -> Any:
         criteria = {}
         for key, values in grouped.items():
             if key in _BOOL_FILTER_KEYS:
-                criteria[key] = bool(values[-1])
+                criteria[key] = values[-1]
             else:
                 criteria[key] = _collapse(values)
         return Filter(**criteria)
@@ -195,6 +209,8 @@ def parse_stage(text: str) -> Any:
                 f"choose from {choices}"
             )
         for key, text in raw_options:
+            if key in options:
+                raise ValueError(f"duplicate digest option {key!r} for {digest!r}")
             options[key] = _validate_option(digest, key, text, parameters[key].annotation)
         return Digest(digest, **options)
     raise ValueError(f"unknown pipeline stage {name!r}; choose read, filter, project or digest")

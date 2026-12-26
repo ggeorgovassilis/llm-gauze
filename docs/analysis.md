@@ -48,7 +48,13 @@ read | filter … | project … | digest …
   are not record fields, so run the digest to get them.
 - **`digest`** — one of the four ready-made summaries below. A digest must be
   the last stage. Options are `key=value` pairs, e.g.
-  `digest narrative max_text=1000`. Unknown option names are a usage error.
+  `digest narrative max_text=1000`. Unknown option names, duplicate option
+  names, and malformed values are usage errors. Boolean options accept only
+  `true` or `false` (case-insensitive); integer options require a whole number.
+  For example, `filter has_tool_calls=nope`, `read include_rotated=1`,
+  `digest narrative max_text=lots`, and `digest stuck include_idle=true
+  include_idle=false` are rejected. Unknown names and malformed values exit
+  with usage status 2 rather than falling back to truthy or last-value behavior.
   `stuck` accepts `retry_storm_threshold=<n>` (default `1`) to decide how many
   retries count as a retry storm.
 

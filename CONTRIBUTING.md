@@ -37,11 +37,12 @@ Every change starts from a ticket and is reviewed before it lands:
    The suite must be green before you commit — never leave a behaviour change
    without test coverage.
 4. **Commit with a concise message** that references the ticket, e.g.
-   `Add MIT license (#20)`. One logical change per commit. Sign off every
-   commit — see [Developer Certificate of Origin](#developer-certificate-of-origin-dco).
+   `Add MIT license (#20)`. One logical change per commit.
 5. **Push and open a pull request.** Link the ticket with `Closes #<n>` in the
-   description so it is closed automatically on merge. CI runs
-   `ruff check`, `ruff format --check`, `mypy`, and `pytest` on every pull
+   description so it is closed automatically on merge, and end the description
+   with your DCO sign-off — see
+   [Developer Certificate of Origin](#developer-certificate-of-origin-dco). CI
+   runs `ruff check`, `ruff format --check`, `mypy`, and `pytest` on every pull
    request.
 
 ## Pull request review
@@ -63,36 +64,40 @@ Every change starts from a ticket and is reviewed before it lands:
 
 ## Developer Certificate of Origin (DCO)
 
-Every commit must be signed off. Use `git commit -s` (or `git commit --signoff`)
-to append a `Signed-off-by:` trailer to the commit message:
+Contributions are accepted under the [Developer Certificate of Origin
+1.1](https://developercertificate.org/). By signing off you certify that you
+wrote the change or otherwise have the right to submit it under the project's
+[MIT licence](LICENSE).
+
+Pull requests are squash-merged into `main`, so the sign-off that lands in
+history is the one carried by the squashed commit. End the pull request
+description with a `Signed-off-by:` trailer:
 
 ```text
 Signed-off-by: Your Name <your.email@example.com>
 ```
 
-By signing off you certify that you wrote the change or otherwise have the
-right to submit it under the project's [MIT licence](LICENSE), as described by
-the [Developer Certificate of Origin 1.1](https://developercertificate.org/).
+That trailer becomes part of the squashed commit message on `main`. You may
+also sign off the commits on your branch with `git commit -s` (or `git commit
+--signoff`), or retroactively with `git rebase --signoff main`, if you prefer;
+the squash discards those trailers, so the one in the pull request description
+is what is recorded.
 
-The `ggeorgovassilis/llm-gauze` repository enforces this with GitHub's native
-"require contributors to sign off on commits" setting (`web_commit_signoff_required`).
-A pull request containing a commit without the `Signed-off-by:` trailer fails
-the DCO check and cannot be merged.
+### GitHub commit sign-off setting
 
-To fix a missing sign-off, amend the last commit or rebase the branch and sign
-each commit:
+The `ggeorgovassilis/llm-gauze` repository has GitHub's "require contributors to
+sign off on web-based commits" setting enabled (`web_commit_signoff_required`).
+It automatically adds a `Signed-off-by:` trailer to commits made through the
+GitHub web interface; it does not affect commits pushed from the Git CLI, and
+GitHub does not run a DCO check that blocks merges.
 
-```bash
-git commit --amend -s
-# or, to sign off every commit on the branch:
-git rebase --signoff main
-```
-
-Then force-push the branch.
+There is no automated DCO enforcement yet — reviewers check that the pull
+request description carries the sign-off. Adding enforcement is tracked
+separately.
 
 ## Licence
 
 By contributing you agree that your contributions are licensed under the same
 [MIT licence](LICENSE) as the project, and you certify that you have the right
-to submit them under that licence by signing off every commit as required by
-the [Developer Certificate of Origin 1.1](https://developercertificate.org/).
+to submit them under that licence by signing off your pull request as required
+by the [Developer Certificate of Origin 1.1](https://developercertificate.org/).

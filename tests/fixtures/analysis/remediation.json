@@ -1,0 +1,220 @@
+{
+  "cap_trips": {
+    "rounds": 1,
+    "time": 0
+  },
+  "digest": "remediation",
+  "error_reasons": {
+    "context window exceeded": 1,
+    "retryable HTTP status 503": 1,
+    "transient upstream error ConnectError: All connection attempts failed": 1
+  },
+  "exhausted_rungs": {
+    "extract": 1
+  },
+  "records": 16,
+  "requests": [
+    {
+      "chain": [
+        "upstream_failure: transient upstream error ConnectError: All connection attempts failed",
+        "success"
+      ],
+      "errors": [
+        {
+          "attempt": 1,
+          "error_type": "ConnectError",
+          "outcome": "upstream_failure",
+          "reason": "transient upstream error ConnectError: All connection attempts failed",
+          "retryable": true,
+          "status": null,
+          "timestamp": 1700000000.0
+        }
+      ],
+      "final": null,
+      "passes": [],
+      "request_id": "req-retry",
+      "status": "unresolved"
+    },
+    {
+      "chain": [
+        "http_error: retryable HTTP status 503",
+        "http_error"
+      ],
+      "errors": [
+        {
+          "attempt": 1,
+          "error_type": null,
+          "outcome": "http_error",
+          "reason": "retryable HTTP status 503",
+          "retryable": true,
+          "status": 503,
+          "timestamp": 1700000002.0
+        }
+      ],
+      "final": null,
+      "passes": [],
+      "request_id": "req-http",
+      "status": "unresolved"
+    },
+    {
+      "chain": [
+        "context_window_exceeded: context window exceeded",
+        "context_window_exceeded"
+      ],
+      "errors": [
+        {
+          "attempt": 1,
+          "error_type": null,
+          "outcome": "context_window_exceeded",
+          "reason": "context window exceeded",
+          "retryable": false,
+          "status": 400,
+          "timestamp": 1700000003.0
+        }
+      ],
+      "final": null,
+      "passes": [],
+      "request_id": "req-context",
+      "status": "unresolved"
+    },
+    {
+      "chain": [
+        "loop_retry"
+      ],
+      "errors": [],
+      "final": null,
+      "passes": [
+        {
+          "attempt": 1,
+          "has_pre_remediation_body": true,
+          "has_resubmitted_body": true,
+          "mode": null,
+          "resource_chars": null,
+          "resource_lines": null,
+          "rung": "loop_retry",
+          "timestamp": 1700000006.0
+        }
+      ],
+      "request_id": "req-loop",
+      "status": "clean"
+    },
+    {
+      "chain": [
+        "runaway"
+      ],
+      "errors": [],
+      "final": null,
+      "passes": [
+        {
+          "attempt": 1,
+          "has_pre_remediation_body": true,
+          "has_resubmitted_body": true,
+          "mode": null,
+          "resource_chars": null,
+          "resource_lines": null,
+          "rung": "runaway",
+          "timestamp": 1700000007.0
+        }
+      ],
+      "request_id": "req-runaway",
+      "status": "clean"
+    },
+    {
+      "chain": [
+        "extract",
+        "success"
+      ],
+      "errors": [],
+      "final": {
+        "remediation_exhausted": null,
+        "remediation_seconds": 0.5,
+        "rounds": 1,
+        "rungs": {
+          "extract": {
+            "attempts": 2,
+            "outcome": "triggered"
+          }
+        }
+      },
+      "passes": [
+        {
+          "attempt": 1,
+          "has_pre_remediation_body": true,
+          "has_resubmitted_body": false,
+          "mode": "read",
+          "resource_chars": 120,
+          "resource_lines": 4,
+          "rung": "extract",
+          "timestamp": 1700000008.0
+        }
+      ],
+      "request_id": "req-extract",
+      "status": "remediated"
+    },
+    {
+      "chain": [
+        "coast",
+        "empty_stop",
+        "success"
+      ],
+      "errors": [],
+      "final": {
+        "remediation_exhausted": "rounds",
+        "remediation_seconds": 0.5,
+        "rounds": 2,
+        "rungs": {
+          "coast": {
+            "attempts": 1,
+            "outcome": "triggered"
+          },
+          "empty_stop": {
+            "attempts": 1,
+            "outcome": "triggered"
+          },
+          "extract": {
+            "attempts": 1,
+            "outcome": "exhausted"
+          }
+        }
+      },
+      "passes": [
+        {
+          "attempt": 1,
+          "has_pre_remediation_body": true,
+          "has_resubmitted_body": false,
+          "mode": null,
+          "resource_chars": null,
+          "resource_lines": null,
+          "rung": "coast",
+          "timestamp": 1700000010.0
+        },
+        {
+          "attempt": 1,
+          "has_pre_remediation_body": true,
+          "has_resubmitted_body": false,
+          "mode": null,
+          "resource_chars": null,
+          "resource_lines": null,
+          "rung": "empty_stop",
+          "timestamp": 1700000011.0
+        }
+      ],
+      "request_id": "req-cap",
+      "status": "remediated"
+    }
+  ],
+  "rung_counts": {
+    "coast": 1,
+    "empty_stop": 1,
+    "extract": 1,
+    "loop_retry": 1,
+    "runaway": 1
+  },
+  "totals": {
+    "errors": 3,
+    "passes": 5,
+    "requests": 10,
+    "resolved": 7,
+    "unresolved": 3
+  }
+}

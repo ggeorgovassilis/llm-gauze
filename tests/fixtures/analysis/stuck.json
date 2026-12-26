@@ -1,0 +1,197 @@
+{
+  "abort_kinds": {
+    "loop": 1,
+    "stalled": 1
+  },
+  "digest": "stuck",
+  "records": 16,
+  "requests": [
+    {
+      "abort_kinds": {},
+      "aborts": 0,
+      "attempts": 2,
+      "ended": 1700000001.0,
+      "ended_with_abort": false,
+      "last_outcome": "success",
+      "request_id": "req-retry",
+      "resubmissions": 0,
+      "retries": 1,
+      "rungs": {},
+      "started": 1700000000.0
+    },
+    {
+      "abort_kinds": {
+        "stalled": 1
+      },
+      "aborts": 1,
+      "attempts": 0,
+      "ended": 1700000004.0,
+      "ended_with_abort": true,
+      "last_outcome": "stalled",
+      "request_id": "req-stall",
+      "resubmissions": 0,
+      "retries": 0,
+      "rungs": {},
+      "started": 1700000004.0
+    },
+    {
+      "abort_kinds": {
+        "loop": 1
+      },
+      "aborts": 1,
+      "attempts": 0,
+      "ended": 1700000006.0,
+      "ended_with_abort": false,
+      "last_outcome": "loop_aborted",
+      "request_id": "req-loop",
+      "resubmissions": 1,
+      "retries": 0,
+      "rungs": {
+        "loop_retry": 1
+      },
+      "started": 1700000005.0
+    },
+    {
+      "abort_kinds": {},
+      "aborts": 0,
+      "attempts": 0,
+      "ended": 1700000007.0,
+      "ended_with_abort": false,
+      "last_outcome": "runaway_reasoning_aborted",
+      "request_id": "req-runaway",
+      "resubmissions": 1,
+      "retries": 0,
+      "rungs": {
+        "runaway": 1
+      },
+      "started": 1700000007.0
+    },
+    {
+      "abort_kinds": {},
+      "aborts": 0,
+      "attempts": 0,
+      "ended": 1700000009.0,
+      "ended_with_abort": false,
+      "last_outcome": "success",
+      "request_id": "req-extract",
+      "resubmissions": 1,
+      "retries": 0,
+      "rungs": {
+        "extract": 1
+      },
+      "started": 1700000008.0
+    },
+    {
+      "abort_kinds": {},
+      "aborts": 0,
+      "attempts": 0,
+      "ended": 1700000012.0,
+      "ended_with_abort": false,
+      "last_outcome": "success",
+      "request_id": "req-cap",
+      "resubmissions": 2,
+      "retries": 0,
+      "rungs": {
+        "coast": 1,
+        "empty_stop": 1
+      },
+      "started": 1700000010.0
+    },
+    {
+      "abort_kinds": {},
+      "aborts": 0,
+      "attempts": 2,
+      "ended": 1700000015.0,
+      "ended_with_abort": false,
+      "last_outcome": "success",
+      "request_id": "req-tools",
+      "resubmissions": 0,
+      "retries": 1,
+      "rungs": {},
+      "started": 1700000014.0
+    }
+  ],
+  "retry_storms": [
+    {
+      "abort_kinds": {},
+      "aborts": 0,
+      "attempts": 2,
+      "ended": 1700000001.0,
+      "ended_with_abort": false,
+      "last_outcome": "success",
+      "request_id": "req-retry",
+      "resubmissions": 0,
+      "retries": 1,
+      "rungs": {},
+      "started": 1700000000.0
+    },
+    {
+      "abort_kinds": {},
+      "aborts": 0,
+      "attempts": 2,
+      "ended": 1700000015.0,
+      "ended_with_abort": false,
+      "last_outcome": "success",
+      "request_id": "req-tools",
+      "resubmissions": 0,
+      "retries": 1,
+      "rungs": {},
+      "started": 1700000014.0
+    }
+  ],
+  "stall_false_positives": [
+    {
+      "abort_details": {
+        "window": 2048
+      },
+      "abort_kind": "stalled",
+      "abort_reason": "stalled detected",
+      "abort_stream": null,
+      "attempt": 1,
+      "partial_content_chars": 29,
+      "partial_reasoning_chars": 0,
+      "partial_tool_calls": 0,
+      "request_id": "req-stall",
+      "signals": [
+        "partial_content"
+      ],
+      "timestamp": 1700000004.0
+    }
+  ],
+  "timeline": [
+    {
+      "abort_details": {
+        "window": 2048
+      },
+      "abort_kind": "stalled",
+      "abort_reason": "stalled detected",
+      "abort_stream": null,
+      "attempt": 1,
+      "partial_content_chars": 29,
+      "partial_reasoning_chars": 0,
+      "partial_tool_calls": 0,
+      "request_id": "req-stall",
+      "timestamp": 1700000004.0
+    },
+    {
+      "abort_details": {
+        "window": 2048
+      },
+      "abort_kind": "loop",
+      "abort_reason": "loop detected",
+      "abort_stream": "content",
+      "attempt": 1,
+      "partial_content_chars": 14,
+      "partial_reasoning_chars": 0,
+      "partial_tool_calls": 0,
+      "request_id": "req-loop",
+      "timestamp": 1700000005.0
+    }
+  ],
+  "totals": {
+    "aborts": 2,
+    "attempts": 7,
+    "passes": 5,
+    "requests": 10
+  }
+}

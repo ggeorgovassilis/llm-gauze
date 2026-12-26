@@ -1,0 +1,312 @@
+{
+  "digest": "narrative",
+  "records": 16,
+  "requests": [
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        },
+        {
+          "content": "recovered",
+          "kind": "assistant",
+          "tool_calls": []
+        }
+      ],
+      "ended": 1700000001.0,
+      "message_overflow": [],
+      "request_id": "req-retry",
+      "started": 1700000000.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: success",
+      "timeline": [
+        {
+          "kind": "error",
+          "outcome": "upstream_failure",
+          "reason": "transient upstream error ConnectError: All connection attempts failed",
+          "status": null,
+          "timestamp": 1700000000.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        },
+        {
+          "content": "unavailable",
+          "kind": "assistant",
+          "tool_calls": []
+        }
+      ],
+      "ended": 1700000002.0,
+      "message_overflow": [],
+      "request_id": "req-http",
+      "started": 1700000002.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: http_error",
+      "timeline": [
+        {
+          "kind": "error",
+          "outcome": "http_error",
+          "reason": "retryable HTTP status 503",
+          "status": 503,
+          "timestamp": 1700000002.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        }
+      ],
+      "ended": 1700000003.0,
+      "message_overflow": [],
+      "request_id": "req-context",
+      "started": 1700000003.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: context_window_exceeded",
+      "timeline": [
+        {
+          "kind": "error",
+          "outcome": "context_window_exceeded",
+          "reason": "context window exceeded",
+          "status": 400,
+          "timestamp": 1700000003.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        }
+      ],
+      "ended": 1700000004.0,
+      "message_overflow": [],
+      "request_id": "req-stall",
+      "started": 1700000004.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: stalled",
+      "timeline": [
+        {
+          "abort_kind": "stalled",
+          "abort_reason": "stalled detected",
+          "kind": "abort",
+          "partial_content": "partial answer before silence",
+          "timestamp": 1700000004.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        }
+      ],
+      "ended": 1700000006.0,
+      "message_overflow": [],
+      "request_id": "req-loop",
+      "started": 1700000005.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: loop_aborted",
+      "timeline": [
+        {
+          "abort_kind": "loop",
+          "abort_reason": "loop detected",
+          "kind": "abort",
+          "partial_content": "same same same",
+          "timestamp": 1700000005.0
+        },
+        {
+          "kind": "remediation_pass",
+          "rung": "loop_retry",
+          "timestamp": 1700000006.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        }
+      ],
+      "ended": 1700000007.0,
+      "message_overflow": [],
+      "request_id": "req-runaway",
+      "started": 1700000007.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: runaway_reasoning_aborted",
+      "timeline": [
+        {
+          "kind": "remediation_pass",
+          "rung": "runaway",
+          "timestamp": 1700000007.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        },
+        {
+          "content": "final answer",
+          "kind": "assistant",
+          "tool_calls": []
+        }
+      ],
+      "ended": 1700000009.0,
+      "message_overflow": [],
+      "request_id": "req-extract",
+      "started": 1700000008.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: success after 1 remediation round(s)",
+      "timeline": [
+        {
+          "kind": "remediation_pass",
+          "rung": "extract",
+          "timestamp": 1700000008.0
+        },
+        {
+          "kind": "final",
+          "remediation_exhausted": null,
+          "rounds": 1,
+          "timestamp": 1700000009.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        },
+        {
+          "content": "final answer",
+          "kind": "assistant",
+          "tool_calls": []
+        }
+      ],
+      "ended": 1700000012.0,
+      "message_overflow": [],
+      "request_id": "req-cap",
+      "started": 1700000010.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: success after 2 remediation round(s)",
+      "timeline": [
+        {
+          "kind": "remediation_pass",
+          "rung": "coast",
+          "timestamp": 1700000010.0
+        },
+        {
+          "kind": "remediation_pass",
+          "rung": "empty_stop",
+          "timestamp": 1700000011.0
+        },
+        {
+          "kind": "final",
+          "remediation_exhausted": "rounds",
+          "rounds": 2,
+          "timestamp": 1700000012.0
+        }
+      ],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "hello",
+          "kind": "user"
+        },
+        {
+          "content": "plain",
+          "kind": "assistant",
+          "tool_calls": []
+        }
+      ],
+      "ended": 1700000013.0,
+      "message_overflow": [],
+      "request_id": "req-plain",
+      "started": 1700000013.0,
+      "summary": "User asked \"hello\"; no tool calls; outcome: success",
+      "timeline": [],
+      "tool_calls": [],
+      "tool_repairs": []
+    },
+    {
+      "conversation": [
+        {
+          "content": "buy the first one",
+          "kind": "user"
+        },
+        {
+          "content": "Bought it",
+          "kind": "assistant",
+          "tool_calls": [
+            {
+              "arguments": {
+                "id": 1
+              },
+              "name": "buy"
+            }
+          ]
+        }
+      ],
+      "ended": 1700000015.0,
+      "message_overflow": [],
+      "request_id": "req-tools",
+      "started": 1700000014.0,
+      "summary": "User asked \"buy the first one\"; 1 tool call(s): buy; outcome: success",
+      "timeline": [],
+      "tool_calls": [
+        {
+          "arguments": {
+            "id": 1
+          },
+          "id": "call_2",
+          "name": "buy",
+          "result": null
+        }
+      ],
+      "tool_repairs": [
+        {
+          "index": 0,
+          "kind": "repaired_arguments"
+        }
+      ]
+    }
+  ],
+  "tool_calls": [
+    {
+      "arguments": {
+        "id": 1
+      },
+      "id": "call_2",
+      "name": "buy",
+      "request_id": "req-tools",
+      "result": null
+    }
+  ],
+  "totals": {
+    "requests": 10,
+    "tool_calls": 1
+  }
+}

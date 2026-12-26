@@ -1,0 +1,96 @@
+{
+  "context_window_exceeded": 1,
+  "context_window_reasons": {
+    "context window exceeded": 1
+  },
+  "digest": "endpoint",
+  "error_outcomes": {
+    "context_window_exceeded": 1,
+    "http_error": 1,
+    "upstream_failure": 1
+  },
+  "http_errors": {
+    "by_reason": {
+      "retryable HTTP status 503": 1
+    },
+    "by_status": {
+      "503": 1
+    },
+    "count": 1
+  },
+  "records": 16,
+  "requests": [
+    {
+      "attempts": 2,
+      "error_outcomes": {
+        "upstream_failure": 1
+      },
+      "reasons": {
+        "transient upstream error ConnectError: All connection attempts failed": 1
+      },
+      "request_id": "req-retry",
+      "retries": 1,
+      "statuses": {
+        "unknown": 1
+      }
+    },
+    {
+      "attempts": 2,
+      "error_outcomes": {},
+      "reasons": {},
+      "request_id": "req-tools",
+      "retries": 1,
+      "statuses": {}
+    },
+    {
+      "attempts": 1,
+      "error_outcomes": {
+        "context_window_exceeded": 1
+      },
+      "reasons": {
+        "context window exceeded": 1
+      },
+      "request_id": "req-context",
+      "retries": 0,
+      "statuses": {
+        "400": 1
+      }
+    },
+    {
+      "attempts": 1,
+      "error_outcomes": {
+        "http_error": 1
+      },
+      "reasons": {
+        "retryable HTTP status 503": 1
+      },
+      "request_id": "req-http",
+      "retries": 0,
+      "statuses": {
+        "503": 1
+      }
+    }
+  ],
+  "retry_distribution": {
+    "0": 3,
+    "1": 2
+  },
+  "retryable": {
+    "false": 1,
+    "true": 2
+  },
+  "totals": {
+    "attempts": 7,
+    "errors": 3,
+    "successful_attempts": 4
+  },
+  "upstream_failures": {
+    "by_error_type": {
+      "ConnectError": 1
+    },
+    "by_reason": {
+      "transient upstream error ConnectError: All connection attempts failed": 1
+    },
+    "count": 1
+  }
+}

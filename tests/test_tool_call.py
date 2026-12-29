@@ -195,11 +195,8 @@ def _run_forward(tmp_path, chunks):
                         "path": "/v1/chat/completions",
                     },
                 )
-                records = [
-                    json.loads(line)
-                    for line in open(tmp_path / "tool_call_integration.jsonl")
-                    if line.strip()
-                ]
+                with open(tmp_path / "tool_call_integration.jsonl") as f:
+                    records = [json.loads(line) for line in f if line.strip()]
                 return resp, records
 
             return asyncio.run(run())

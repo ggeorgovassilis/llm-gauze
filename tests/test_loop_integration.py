@@ -165,11 +165,8 @@ def test_loop_retry_breaks_loop(tmp_path):
     assert second["frequency_penalty"] == settings.loop_retry_frequency_penalty, second
     # The recorded loop_retry entry must capture the exact re-submitted body,
     # so the overridden sampling is auditable against the client's original.
-    recorded = [
-        line
-        for line in open(tmp_path / "loop_retry_integration.jsonl")
-        if json.loads(line).get("loop_retry")
-    ]
+    with open(tmp_path / "loop_retry_integration.jsonl") as f:
+        recorded = [line for line in f if json.loads(line).get("loop_retry")]
     assert recorded, "expected a loop_retry record"
     entry = json.loads(recorded[-1])
     rb = entry["loop_retry"]["resubmitted_body"]

@@ -247,11 +247,8 @@ def test_extract_and_coast_compose_on_one_request(tmp_path):
                         "path": "/v1/chat/completions",
                     },
                 )
-                records = [
-                    json.loads(line)
-                    for line in open(tmp_path / "test_remediation_compose.jsonl")
-                    if line.strip()
-                ]
+                with open(tmp_path / "test_remediation_compose.jsonl") as f:
+                    records = [json.loads(line) for line in f if line.strip()]
                 return resp, records
 
             resp, records = asyncio.run(run())

@@ -230,11 +230,8 @@ def _run_forward(tmp_path, chunks_by_request, coast_max=2, enabled=True):
                         "path": "/v1/chat/completions",
                     },
                 )
-                records = [
-                    json.loads(line)
-                    for line in open(tmp_path / "coast_integration.jsonl")
-                    if line.strip()
-                ]
+                with open(tmp_path / "coast_integration.jsonl") as f:
+                    records = [json.loads(line) for line in f if line.strip()]
                 return resp, records
 
             resp, records = asyncio.run(run())

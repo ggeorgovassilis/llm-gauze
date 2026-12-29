@@ -228,11 +228,8 @@ def _run_forward(tmp_path, loop_enabled, content, enabled=True):
                 return await proxy.forward(request, "v1/chat/completions")
 
             resp = asyncio.run(run())
-            records = [
-                json.loads(line)
-                for line in open(tmp_path / "overflow_integration.jsonl")
-                if line.strip()
-            ]
+            with open(tmp_path / "overflow_integration.jsonl") as f:
+                records = [json.loads(line) for line in f if line.strip()]
             captured = mock.json_bodies()[0]
             return resp, records, captured
 

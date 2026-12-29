@@ -134,9 +134,8 @@ def test_stall_abort_records_partial_output(tmp_path):
         resp.status_code,
         resp.body,
     )
-    records = [
-        json.loads(line) for line in open(tmp_path / "stall_integration.jsonl") if line.strip()
-    ]
+    with open(tmp_path / "stall_integration.jsonl") as f:
+        records = [json.loads(line) for line in f if line.strip()]
     abort = [r for r in records if r.get("abort_kind") == VerdictKind.STALLED.value][-1]
     assert abort["partial_reasoning"] == "about to call a tool", abort
     assert abort["partial_content"] is None, abort

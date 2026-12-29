@@ -38,6 +38,82 @@ The gateway listens on `http://localhost:9317` and exposes an
 OpenAI-compatible API (e.g. `POST /v1/chat/completions`), forwarding to the
 `LLM_BASE_URL` in `.env`.
 
+### Running with `docker run`
+
+The published image can also be run directly, without Docker Compose. From the
+repository root (where `.env.example` and `config/` live), create the
+configuration (skip the copy if you already have an `.env`) and a `data/`
+directory owned by your host user:
+
+```bash
+cp .env.example .env
+mkdir -p data
+```
+
+Set `LLM_BASE_URL` in `.env` as described above. If `data/` already exists but
+is owned by root, fix it as described under [File ownership](#file-ownership).
+
+Then start the gateway:
+
+```bash
+docker run -d \
+  --name llm-gauze \
+  --restart unless-stopped \
+  --user "$(id -u):$(id -g)" \
+  --env-file .env \
+  -p 9317:8000 \
+  --add-host host.docker.internal:host-gateway \
+  -v "$PWD/data:/data" \
+  -v "$PWD/config:/app/config:ro" \
+  ghcr.io/ggeorgovassilis/llm-gauze:latest
+```
+
+The flags mirror the runtime contract in `docker-compose.yml`:
+
+- `-p 9317:8000` publishes the gateway on `http://localhost:9317`. The
+  container always listens on port `8000`; to choose another host port, change
+  the left-hand side (for example `-p 19317:8000`) and use that port in the
+  client URLs. `PORT` in `.env` controls only the Compose port mapping and has
+  no effect on `docker run`.
+- `--env-file .env` passes the same environment as Compose's `env_file: .env`,
+  including `LLM_BASE_URL`.
+- `--user "$(id -u):$(id -g)"` runs the container as your host user so the
+  bind-mounted `data/` directory stays owned by you; see
+  [File ownership](#file-ownership).
+- `--add-host host.docker.internal:host-gateway` makes a host-side LLM reachable
+  at `host.docker.internal`, as in the Compose file.
+- `-v "$PWD/data:/data"` exposes recordings under `./data`, and
+  `-v "$PWD/config:/app/config:ro"` mounts the operator-supplied prompt-trim
+  rules read-only. Run the command from the repository root so `$PWD` resolves
+  to the directory containing `.env`, `data/` and `config/`.
+- `--restart unless-stopped` matches the Compose restart policy.
+- Replace `:latest` with a release tag to pin a version, for example
+  `ghcr.io/ggeorgovassilis/llm-gauze:7`.
+
+Then check `/health` as described under [Health check](#health-check). Stop and
+remove the container with:
+
+```bash
+docker rm -f llm-gauze
+```
+
+The Compose file also attaches the gateway to the external `ai-eval-net`
+network. That network is **not** required for the standalone command above: it
+is only needed when the upstream LLM is another container reachable by name on
+that network. In that case, create the network once if it does not already
+exist:
+
+```bash
+docker network create ai-eval-net
+```
+
+Then add `--network ai-eval-net` to the `docker run` command. Because
+`ai-eval-net` is declared `external` in `docker-compose.yml`, Compose also
+expects it to exist before the gateway can start.
+
+If the Compose stack is already running on port `9317`, stop it first or map a
+different host port for `docker run`.
+
 ### Provider API paths
 
 The gateway appends the client's request path to `LLM_BASE_URL`. For Hetzner
